@@ -1,0 +1,6 @@
+{
+  "name": "Exam Browser",
+  "description": "Aplikasi Exam Browser Ujian Google Forms dengan kunci layar, memblokir notifikasi, dan PIN Pengawas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

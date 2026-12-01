@@ -1,0 +1,228 @@
+package com.example
+
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.example.ui.BarcodeScannerScreen
+import com.example.ui.ExamBrowserScreen
+import com.example.ui.ExamViewModel
+import com.example.ui.HomeScreen
+import com.example.ui.PinDialog
+import com.example.ui.ViolationDialog
+import com.example.ui.theme.MyApplicationTheme
+import com.example.ui.theme.NavyBg
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: ExamViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        setContent {
+            MyApplicationTheme {
+                val uiState by viewModel.uiState.collectAsState()
+                val examLinks by viewModel.examLinks.collectAsState()
+                val violationLogs by viewModel.violationLogs.collectAsState()
+                var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
+
+                // Security & Screen Lock Window handling
+                LaunchedEffect(
+                    uiState.isExamActive,
+                    uiState.preventScreenshots,
+                    uiState.autoLockTask,
+                    uiState.blockNotifications
+                ) {
+                    if (uiState.isExamActive && uiState.preventScreenshots) {
+                        window.setFlags(
+                            WindowManager.LayoutParams.FLAG_SECURE,
+                            WindowManager.LayoutParams.FLAG_SECURE
+                        )
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+
+                    if (uiState.isExamActive) {
+                        showBarcodeScanner = false
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        if (uiState.blockNotifications) {
+                            hideSystemUI()
+                        }
+                        if (uiState.autoLockTask) {
+                            startKioskLockTask()
+                        }
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        showSystemUI()
+                        stopKioskLockTask()
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = NavyBg
+                ) {
+                    val activeScreenKey = when {
+                        uiState.isExamActive && uiState.activeExamUrl != null -> "exam"
+                        showBarcodeScanner -> "scanner"
+                        else -> "home"
+                    }
+
+                    AnimatedContent(
+                        targetState = activeScreenKey,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        label = "root_screen_transition"
+                    ) { screen ->
+                        when (screen) {
+                            "exam" -> ExamBrowserScreen(
+                                url = uiState.activeExamUrl.orEmpty(),
+                                title = uiState.activeExamTitle,
+                                schoolName = uiState.schoolName,
+                                violationCount = uiState.violationCount,
+                                onRequestExit = { viewModel.requestExitExam() },
+                                onViolationDetected = { type, desc ->
+                                    viewModel.recordViolation(type, desc)
+                                }
+                            )
+
+                            "scanner" -> BarcodeScannerScreen(
+                                schoolName = uiState.schoolName,
+                                onBack = { showBarcodeScanner = false },
+                                onStartExam = { url, title ->
+                                    showBarcodeScanner = false
+                                    viewModel.startExam(url, title)
+                                },
+                                onSaveExamLink = { title, url ->
+                                    viewModel.addExamLink(title, url, category = "Scan Barcode")
+                                },
+                                onUseScannedUrl = { title, url ->
+                                    viewModel.setDraftExamInput(title, url)
+                                    showBarcodeScanner = false
+                                }
+                            )
+
+                            else -> HomeScreen(
+                                uiState = uiState,
+                                examLinks = examLinks,
+                                violationLogs = violationLogs,
+                                onDraftChange = { title, url ->
+                                    viewModel.setDraftExamInput(title, url)
+                                },
+                                onStartExam = { url, title -> viewModel.startExam(url, title) },
+                                onAddExamLink = { title, url, category ->
+                                    viewModel.addExamLink(title, url, category)
+                                },
+                                onDeleteExamLink = { link -> viewModel.deleteExamLink(link) },
+                                onUpdateTeacherPin = { pin -> viewModel.updateTeacherPin(pin) },
+                                onResetDefaultPin = { viewModel.resetTeacherPinToDefault() },
+                                onUpdateSchoolName = { name -> viewModel.updateSchoolName(name) },
+                                onUpdateSecuritySettings = { screenshots, lockTask, notifications ->
+                                    viewModel.updateSecuritySettings(screenshots, lockTask, notifications)
+                                },
+                                onClearLogs = { viewModel.clearViolationLogs() },
+                                onOpenScanner = { showBarcodeScanner = true }
+                            )
+                        }
+                    }
+
+                    // Exit PIN Modal Dialog
+                    if (uiState.showPinDialogForExit) {
+                        PinDialog(
+                            title = "Kunci Ujian Aktif",
+                            description = "Masukkan PIN Pengawas / Guru untuk membuka kunci layar dan keluar dari ujian.",
+                            isError = uiState.pinError,
+                            onConfirmPin = { pin -> viewModel.verifyExitPin(pin) },
+                            onDismiss = { viewModel.dismissPinDialog() }
+                        )
+                    }
+
+                    // Violation Alert Dialog
+                    if (uiState.showViolationAlert) {
+                        ViolationDialog(
+                            violationCount = uiState.violationCount,
+                            reason = uiState.lastViolationReason,
+                            onDismiss = { viewModel.dismissViolationAlert() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (viewModel.uiState.value.isExamActive) {
+            viewModel.recordViolation(
+                "Aplikasi Meminimalkan / Home Pressed",
+                "Siswa mencoba keluar aplikasi atau menekan tombol Home / Recents Apps!"
+            )
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (viewModel.uiState.value.isExamActive) {
+            viewModel.recordViolation(
+                "Focus Lost / Pause",
+                "Layar beralih atau aplikasi terkeluar dari fokus utama."
+            )
+        }
+    }
+
+    private fun startKioskLockTask() {
+        try {
+            val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            if (activityManager.lockTaskModeState == ActivityManager.LOCK_TASK_MODE_NONE) {
+                startLockTask()
+            }
+        } catch (e: Exception) {
+            // LockTask fallback if not supported on emulator/device without policy
+        }
+    }
+
+    private fun stopKioskLockTask() {
+        try {
+            val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            if (activityManager.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE) {
+                stopLockTask()
+            }
+        } catch (e: Exception) {
+            // Ignore if lock task wasn't engaged
+        }
+    }
+
+    private fun hideSystemUI() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    private fun showSystemUI() {
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+}
