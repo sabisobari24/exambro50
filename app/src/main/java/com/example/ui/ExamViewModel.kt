@@ -39,7 +39,8 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     private val db = AppDatabase.getDatabase(application)
     private val dao = db.examDao()
     val prefs = ExamPreferences(application)
-    private val alertPlayer = ViolationAlertPlayer()
+    private val alertPlayer = ViolationAlertPlayer(application)
+    private var lastViolationAtMs: Long = 0L
 
     private var pendingSupervisorAction: (() -> Unit)? = null
 
@@ -179,6 +180,13 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
         if (!_uiState.value.isExamActive) return
 
         alertPlayer.playWarningSound()
+
+        val now = System.currentTimeMillis()
+        val isPinError = type.contains("PIN", ignoreCase = true)
+        if (!isPinError && now - lastViolationAtMs < 1500L) {
+            return
+        }
+        lastViolationAtMs = now
 
         val newCount = _uiState.value.violationCount + 1
         _uiState.value = _uiState.value.copy(

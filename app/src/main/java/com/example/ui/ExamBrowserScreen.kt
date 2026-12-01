@@ -2,9 +2,12 @@ package com.example.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.os.Build
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -106,12 +109,15 @@ fun ExamBrowserScreen(
         }
     }
 
-    // Intercept back button to ask for Exit PIN or navigate WebView back safely
+    // Intercept back button / back swipe gesture as a violation unless navigating inside form pages
     BackHandler {
         if (webView?.canGoBack() == true) {
             webView?.goBack()
         } else {
-            onRequestExit()
+            onViolationDetected(
+                "Tombol Back / Swipe Keluar",
+                "Siswa menekan tombol Back atau menggeser layar keluar dari ujian!"
+            )
         }
     }
 
@@ -349,19 +355,30 @@ fun ExamBrowserScreen(
                             ViewGroup.LayoutParams.MATCH_PARENT
                         )
 
+                        val cookieManager = CookieManager.getInstance()
+                        cookieManager.setAcceptCookie(true)
+                        cookieManager.setAcceptThirdPartyCookies(this, true)
+
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
                             databaseEnabled = true
+                            javaScriptCanOpenWindowsAutomatically = true
+                            setSupportMultipleWindows(false)
                             useWideViewPort = true
                             loadWithOverviewMode = true
                             builtInZoomControls = true
                             displayZoomControls = false
-                            allowFileAccess = true
-                            allowContentAccess = true
+                            allowFileAccess = false
+                            allowContentAccess = false
                             setSupportZoom(true)
-                            // Desktop or Mobile UserAgent optimization for Google Forms
-                            userAgentString = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/118.0.0.0 Mobile Safari/537.36 ExamBrowser/1.0"
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                safeBrowsingEnabled = true
+                            }
+                            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            // Preserve real device WebView Chrome UA while removing the '; wv' token
+                            // so Google Sign-In works directly without extra untrusted-browser checks
+                            userAgentString = userAgentString.replace("; wv", "")
                         }
 
                         webViewClient = object : WebViewClient() {
@@ -375,6 +392,7 @@ fun ExamBrowserScreen(
                                 isLoading = false
                                 canGoBack = view?.canGoBack() ?: false
                                 canGoForward = view?.canGoForward() ?: false
+                                CookieManager.getInstance().flush()
                                 if (!view?.title.isNullOrEmpty()) {
                                     currentTitle = view?.title ?: title
                                 }
@@ -384,9 +402,9 @@ fun ExamBrowserScreen(
                                 view: WebView?,
                                 request: WebResourceRequest?
                             ): Boolean {
-                                val reqUrl = request?.url?.toString() ?: ""
-                                // Keep all exam and Google auth links inside WebView
-                                return false
+                                val scheme = request?.url?.scheme?.lowercase()
+                                // Allow only safe web links inside the locked exam browser
+                                return scheme != "http" && scheme != "https"
                             }
                         }
 

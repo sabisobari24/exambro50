@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,9 +28,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.example.ui.BarcodeScannerScreen
 import com.example.ui.ExamBrowserScreen
 import com.example.ui.ExamViewModel
+import com.example.ui.GoogleLoginScreen
 import com.example.ui.HomeScreen
 import com.example.ui.PinDialog
 import com.example.ui.ViolationDialog
+import com.example.ui.clearGoogleAuthSession
+import com.example.ui.hasGoogleAuthSession
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.NavyBg
 
@@ -46,6 +50,8 @@ class MainActivity : ComponentActivity() {
                 val examLinks by viewModel.examLinks.collectAsState()
                 val violationLogs by viewModel.violationLogs.collectAsState()
                 var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
+                var showGoogleLogin by rememberSaveable { mutableStateOf(false) }
+                var isGoogleSignedIn by remember { mutableStateOf(hasGoogleAuthSession()) }
 
                 // Security & Screen Lock Window handling
                 LaunchedEffect(
@@ -65,6 +71,7 @@ class MainActivity : ComponentActivity() {
 
                     if (uiState.isExamActive) {
                         showBarcodeScanner = false
+                        showGoogleLogin = false
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         if (uiState.blockNotifications) {
                             hideSystemUI()
@@ -86,6 +93,7 @@ class MainActivity : ComponentActivity() {
                     val activeScreenKey = when {
                         uiState.isExamActive && uiState.activeExamUrl != null -> "exam"
                         showBarcodeScanner -> "scanner"
+                        showGoogleLogin -> "google_login"
                         else -> "home"
                     }
 
@@ -122,6 +130,18 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
 
+                            "google_login" -> GoogleLoginScreen(
+                                schoolName = uiState.schoolName,
+                                onBack = {
+                                    isGoogleSignedIn = hasGoogleAuthSession()
+                                    showGoogleLogin = false
+                                },
+                                onLoginCompleted = {
+                                    isGoogleSignedIn = hasGoogleAuthSession()
+                                    showGoogleLogin = false
+                                }
+                            )
+
                             else -> HomeScreen(
                                 uiState = uiState,
                                 examLinks = examLinks,
@@ -142,6 +162,13 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onClearLogs = { viewModel.clearViolationLogs() },
                                 onOpenScanner = { showBarcodeScanner = true },
+                                isGoogleSignedIn = isGoogleSignedIn,
+                                onOpenGoogleLogin = { showGoogleLogin = true },
+                                onLogoutGoogleAccount = {
+                                    clearGoogleAuthSession {
+                                        isGoogleSignedIn = false
+                                    }
+                                },
                                 onRequireSupervisorVerification = { action ->
                                     viewModel.requireSupervisorVerification(action)
                                 },
@@ -184,6 +211,17 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        val state = viewModel.uiState.value
+        if (state.isExamActive && !hasFocus && !state.showPinDialogForExit && !state.showViolationAlert) {
+            viewModel.recordViolation(
+                "Swipe Layar / Kehilangan Fokus",
+                "Siswa menggeser panel notifikasi, membuka Recent Apps, atau mencoba keluar dari layar ujian!"
+            )
         }
     }
 

@@ -1,5 +1,6 @@
 package com.example.util
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -13,7 +14,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
-class ViolationAlertPlayer {
+class ViolationAlertPlayer(private val context: Context) {
     private val scope = CoroutineScope(Dispatchers.Default)
     private var playJob: Job? = null
     @Volatile
@@ -37,9 +38,19 @@ class ViolationAlertPlayer {
     private suspend fun playSirenAudioTrack(): Boolean {
         var audioTrack: AudioTrack? = null
         return try {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val alarmVolume = audioManager?.getStreamVolume(AudioManager.STREAM_ALARM) ?: 0
+            val musicVolume = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+
+            val usage = if (alarmVolume > 0 || musicVolume == 0) {
+                AudioAttributes.USAGE_ALARM
+            } else {
+                AudioAttributes.USAGE_MEDIA
+            }
+
             val sampleRate = 22050
-            val beepSamples = generateBeepSamples(sampleRate, freqHz = 960.0, durationMs = 220)
-            val highBeepSamples = generateBeepSamples(sampleRate, freqHz = 1280.0, durationMs = 260)
+            val lowBeepSamples = generateBeepSamples(sampleRate, freqHz = 880.0, durationMs = 200)
+            val highBeepSamples = generateBeepSamples(sampleRate, freqHz = 1240.0, durationMs = 220)
             val bufferSize = maxOf(
                 AudioTrack.getMinBufferSize(
                     sampleRate,
@@ -50,7 +61,7 @@ class ViolationAlertPlayer {
             )
 
             val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setUsage(usage)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
 
@@ -73,12 +84,12 @@ class ViolationAlertPlayer {
             }
 
             audioTrack.play()
-            repeat(3) { index ->
-                val samples = if (index % 2 == 0) highBeepSamples else beepSamples
+            repeat(4) { index ->
+                val samples = if (index % 2 == 0) highBeepSamples else lowBeepSamples
                 audioTrack.write(samples, 0, samples.size)
-                delay(90)
+                delay(70)
             }
-            delay(200)
+            delay(180)
             true
         } catch (_: Throwable) {
             false
@@ -97,10 +108,13 @@ class ViolationAlertPlayer {
     private suspend fun playFallbackToneGenerator() {
         var toneGenerator: ToneGenerator? = null
         try {
-            toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, 100)
-            repeat(3) {
+            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            val alarmVolume = audioManager?.getStreamVolume(AudioManager.STREAM_ALARM) ?: 0
+            val stream = if (alarmVolume > 0) AudioManager.STREAM_ALARM else AudioManager.STREAM_MUSIC
+            toneGenerator = ToneGenerator(stream, 100)
+            repeat(4) {
                 toneGenerator.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 220)
-                delay(300)
+                delay(280)
             }
         } catch (_: Throwable) {
             // Audio hardware unavailable in headless environment
@@ -114,7 +128,7 @@ class ViolationAlertPlayer {
 
     private fun generateBeepSamples(sampleRate: Int, freqHz: Double, durationMs: Int): ShortArray {
         val totalSamples = (sampleRate * durationMs) / 1000
-        val fadeSamples = (sampleRate * 12) / 1000
+        val fadeSamples = (sampleRate * 10) / 1000
         return ShortArray(totalSamples) { i ->
             val envelope = when {
                 i < fadeSamples -> i.toDouble() / fadeSamples
@@ -122,7 +136,7 @@ class ViolationAlertPlayer {
                 else -> 1.0
             }.coerceIn(0.0, 1.0)
             val angle = 2.0 * PI * freqHz * i / sampleRate
-            (sin(angle) * Short.MAX_VALUE * 0.85 * envelope).toInt().toShort()
+            (sin(angle) * Short.MAX_VALUE * 0.92 * envelope).toInt().toShort()
         }
     }
 

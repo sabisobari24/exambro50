@@ -113,6 +113,9 @@ fun HomeScreen(
     onUpdateSecuritySettings: (Boolean, Boolean, Boolean) -> Unit,
     onClearLogs: () -> Unit,
     onOpenScanner: () -> Unit,
+    isGoogleSignedIn: Boolean,
+    onOpenGoogleLogin: () -> Unit,
+    onLogoutGoogleAccount: () -> Unit,
     onRequireSupervisorVerification: (() -> Unit) -> Unit,
     onLockSupervisorMode: () -> Unit,
     modifier: Modifier = Modifier
@@ -323,10 +326,13 @@ fun HomeScreen(
                             0 -> StartExamTab(
                                 uiState = uiState,
                                 savedLinksCount = examLinks.size,
+                                isGoogleSignedIn = isGoogleSignedIn,
                                 onDraftChange = onDraftChange,
                                 onStartExam = onStartExam,
                                 onAddExamLink = onAddExamLink,
                                 onOpenScanner = onOpenScanner,
+                                onOpenGoogleLogin = onOpenGoogleLogin,
+                                onLogoutGoogleAccount = onLogoutGoogleAccount,
                                 onNavigateToLinks = { selectedTab = 1 },
                                 onToggleSecuritySetting = { screenshots, lockTask, notifications ->
                                     onRequireSupervisorVerification {

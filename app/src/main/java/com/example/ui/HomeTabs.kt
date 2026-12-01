@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.RestartAlt
@@ -128,10 +129,13 @@ import java.util.Locale
 fun StartExamTab(
     uiState: ExamUiState,
     savedLinksCount: Int,
+    isGoogleSignedIn: Boolean,
     onDraftChange: (String, String) -> Unit,
     onStartExam: (String, String) -> Unit,
     onAddExamLink: (String, String, String) -> Unit,
     onOpenScanner: () -> Unit,
+    onOpenGoogleLogin: () -> Unit,
+    onLogoutGoogleAccount: () -> Unit,
     onNavigateToLinks: () -> Unit,
     onToggleSecuritySetting: (Boolean, Boolean, Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -721,6 +725,73 @@ fun StartExamTab(
                         modifier = Modifier.testTag("dnd_settings_button")
                     ) {
                         Text("Atur", color = CyanPrimary, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // 5. Student Email / Google Account Pre-Exam Login Card
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(
+                        1.dp,
+                        if (isGoogleSignedIn) EmeraldSecure.copy(alpha = 0.4f) else CyanPrimary.copy(alpha = 0.35f),
+                        RoundedCornerShape(18.dp)
+                    )
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isGoogleSignedIn) EmeraldDeep else CyanDeep.copy(alpha = 0.25f),
+                        modifier = Modifier.size(42.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isGoogleSignedIn) Icons.Default.CheckCircle else Icons.Default.Person,
+                                contentDescription = null,
+                                tint = if (isGoogleSignedIn) EmeraldSecure else CyanPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isGoogleSignedIn) "Email Siswa Terhubung" else "Login Email Siswa (Google Form)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White
+                        )
+                        Text(
+                            text = if (isGoogleSignedIn) {
+                                "Siap akses Google Form langsung tanpa verifikasi ulang."
+                            } else {
+                                "Masuk 1x sebelum ujian agar soal Form langsung terbuka."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (isGoogleSignedIn) {
+                        TextButton(
+                            onClick = onLogoutGoogleAccount,
+                            modifier = Modifier.testTag("logout_google_button")
+                        ) {
+                            Text("Ganti", color = RoseDanger, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        TextButton(
+                            onClick = onOpenGoogleLogin,
+                            modifier = Modifier.testTag("open_google_login_button")
+                        ) {
+                            Text("Masuk", color = CyanPrimary, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
