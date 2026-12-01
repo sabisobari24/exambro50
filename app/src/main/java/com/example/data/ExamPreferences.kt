@@ -25,4 +25,8 @@ class ExamPreferences(context: Context) {
     var schoolName: String
         get() = prefs.getString("school_name", "SMP Negeri 50 Jakarta") ?: "SMP Negeri 50 Jakarta"
         set(value) = prefs.edit().putString("school_name", value).apply()
+
+    var hasSeededDemoLink: Boolean
+        get() = prefs.getBoolean("has_seeded_demo_link", false)
+        set(value) = prefs.edit().putBoolean("has_seeded_demo_link", value).apply()
 }

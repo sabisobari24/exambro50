@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 fun PinDialog(
     title: String = "PIN Pengawas / Guru Required",
     description: String = "Masukkan PIN khusus pengawas untuk keluar dari Mode Kunci Ujian.",
+    errorMessage: String = "PIN Salah! Pelanggaran dicatat.",
     isError: Boolean = false,
     onConfirmPin: (String) -> Unit,
     onDismiss: () -> Unit
@@ -114,10 +115,11 @@ fun PinDialog(
                 if (isError) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "PIN Salah! Pelanggaran dicatat.",
+                        text = errorMessage,
                         color = Color(0xFFEF4444),
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
                     )
                 }
             }

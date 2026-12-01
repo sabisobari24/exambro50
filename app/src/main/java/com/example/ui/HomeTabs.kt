@@ -1083,6 +1083,7 @@ fun SupervisorSettingsTab(
     onResetDefaultPin: () -> Unit,
     onShowEditSchoolDialog: () -> Unit,
     onUpdateSecuritySettings: (Boolean, Boolean, Boolean) -> Unit,
+    onLockSupervisorMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showPinVisible by remember { mutableStateOf(false) }
@@ -1329,6 +1330,31 @@ fun SupervisorSettingsTab(
                         }
                     }
                 }
+            }
+        }
+
+        // Lock Supervisor Mode Button
+        item {
+            OutlinedButton(
+                onClick = onLockSupervisorMode,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("lock_supervisor_mode_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = AmberWarning,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Kunci Kembali Mode Pengawas",
+                    color = AmberWarning,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

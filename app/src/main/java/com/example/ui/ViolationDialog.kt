@@ -93,7 +93,7 @@ fun ViolationDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Catatan: Semua riwayat pelanggaran tersimpan secara otomatis dan akan dilaporkan ke Pengawas Ujian.",
+                    text = "Suara peringatan berbunyi! Semua riwayat pelanggaran tersimpan otomatis dan dilaporkan ke Pengawas Ujian.",
                     color = Color(0xFFFECDD3),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center

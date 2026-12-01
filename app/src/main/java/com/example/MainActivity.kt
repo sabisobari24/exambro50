@@ -141,7 +141,11 @@ class MainActivity : ComponentActivity() {
                                     viewModel.updateSecuritySettings(screenshots, lockTask, notifications)
                                 },
                                 onClearLogs = { viewModel.clearViolationLogs() },
-                                onOpenScanner = { showBarcodeScanner = true }
+                                onOpenScanner = { showBarcodeScanner = true },
+                                onRequireSupervisorVerification = { action ->
+                                    viewModel.requireSupervisorVerification(action)
+                                },
+                                onLockSupervisorMode = { viewModel.lockSupervisorMode() }
                             )
                         }
                     }
@@ -151,8 +155,21 @@ class MainActivity : ComponentActivity() {
                         PinDialog(
                             title = "Kunci Ujian Aktif",
                             description = "Masukkan PIN Pengawas / Guru untuk membuka kunci layar dan keluar dari ujian.",
+                            errorMessage = "PIN Salah! Pelanggaran dicatat.",
                             isError = uiState.pinError,
                             onConfirmPin = { pin -> viewModel.verifyExitPin(pin) },
+                            onDismiss = { viewModel.dismissPinDialog() }
+                        )
+                    }
+
+                    // Supervisor / Admin PIN Verification Dialog
+                    if (uiState.showPinDialogForAdmin) {
+                        PinDialog(
+                            title = "Verifikasi Mode Pengawas",
+                            description = "Masukkan PIN Guru / Pengawas untuk mengakses pengaturan pengawas.",
+                            errorMessage = "PIN Salah! Hanya Guru / Pengawas yang dapat mengakses menu ini.",
+                            isError = uiState.pinError,
+                            onConfirmPin = { pin -> viewModel.verifyAdminPin(pin) },
                             onDismiss = { viewModel.dismissPinDialog() }
                         )
                     }

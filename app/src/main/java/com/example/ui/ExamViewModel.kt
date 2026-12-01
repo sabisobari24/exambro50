@@ -7,6 +7,7 @@ import com.example.data.AppDatabase
 import com.example.data.ExamLink
 import com.example.data.ExamPreferences
 import com.example.data.ViolationLog
+import com.example.util.ViolationAlertPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ data class ExamUiState(
     val activeExamUrl: String? = null,
     val activeExamTitle: String = "Ujian Google Form",
     val isExamActive: Boolean = false,
+    val isSupervisorUnlocked: Boolean = false,
     val violationCount: Int = 0,
     val showPinDialogForExit: Boolean = false,
     val showPinDialogForAdmin: Boolean = false,
@@ -37,6 +39,9 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     private val db = AppDatabase.getDatabase(application)
     private val dao = db.examDao()
     val prefs = ExamPreferences(application)
+    private val alertPlayer = ViolationAlertPlayer()
+
+    private var pendingSupervisorAction: (() -> Unit)? = null
 
     val examLinks: StateFlow<List<ExamLink>> = dao.getAllExamLinks()
         .stateIn(
@@ -64,10 +69,10 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<ExamUiState> = _uiState.asStateFlow()
 
     init {
-        // Populate sample Google Form link if empty
+        // Seed sample Google Form link only once on very first launch
         viewModelScope.launch {
-            dao.getAllExamLinks().collect { list ->
-                if (list.isEmpty()) {
+            if (!prefs.hasSeededDemoLink) {
+                if (dao.getExamLinkCount() == 0) {
                     dao.insertExamLink(
                         ExamLink(
                             title = "Ujian Simulasi Google Form (Demo)",
@@ -76,6 +81,7 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     )
                 }
+                prefs.hasSeededDemoLink = true
             }
         }
     }
@@ -86,13 +92,16 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
             formattedUrl = "https://$formattedUrl"
         }
 
+        pendingSupervisorAction = null
         _uiState.value = _uiState.value.copy(
             activeExamUrl = formattedUrl,
             activeExamTitle = if (title.isBlank()) "Ujian Google Form" else title,
             isExamActive = true,
+            isSupervisorUnlocked = false,
             violationCount = 0,
             showPinDialogForExit = false,
-            showPinDialogForAdmin = false
+            showPinDialogForAdmin = false,
+            pinError = false
         )
     }
 
@@ -103,7 +112,29 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun requireSupervisorVerification(onVerified: () -> Unit) {
+        if (_uiState.value.isSupervisorUnlocked) {
+            onVerified()
+        } else {
+            pendingSupervisorAction = onVerified
+            _uiState.value = _uiState.value.copy(
+                showPinDialogForAdmin = true,
+                pinError = false
+            )
+        }
+    }
+
+    fun lockSupervisorMode() {
+        pendingSupervisorAction = null
+        _uiState.value = _uiState.value.copy(
+            isSupervisorUnlocked = false,
+            showPinDialogForAdmin = false,
+            pinError = false
+        )
+    }
+
     fun dismissPinDialog() {
+        pendingSupervisorAction = null
         _uiState.value = _uiState.value.copy(
             showPinDialogForExit = false,
             showPinDialogForAdmin = false,
@@ -122,13 +153,32 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
             true
         } else {
             _uiState.value = _uiState.value.copy(pinError = true)
-            recordViolation("Salah PIN Excam", "Mencoba keluar ujian dengan PIN yang salah")
+            recordViolation("Salah PIN Ujian", "Mencoba keluar ujian dengan PIN yang salah")
+            false
+        }
+    }
+
+    fun verifyAdminPin(enteredPin: String): Boolean {
+        return if (enteredPin == prefs.teacherPin) {
+            val action = pendingSupervisorAction
+            pendingSupervisorAction = null
+            _uiState.value = _uiState.value.copy(
+                isSupervisorUnlocked = true,
+                showPinDialogForAdmin = false,
+                pinError = false
+            )
+            action?.invoke()
+            true
+        } else {
+            _uiState.value = _uiState.value.copy(pinError = true)
             false
         }
     }
 
     fun recordViolation(type: String, description: String) {
         if (!_uiState.value.isExamActive) return
+
+        alertPlayer.playWarningSound()
 
         val newCount = _uiState.value.violationCount + 1
         _uiState.value = _uiState.value.copy(
@@ -171,7 +221,7 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteExamLink(examLink: ExamLink) {
         viewModelScope.launch {
-            dao.deleteExamLink(examLink)
+            dao.deleteExamLinkById(examLink.id)
         }
     }
 
@@ -215,5 +265,10 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             dao.clearViolations()
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        alertPlayer.release()
     }
 }

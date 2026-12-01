@@ -58,6 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +84,7 @@ import com.example.data.ViolationLog
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CyanDeep
 import com.example.ui.theme.CyanPrimary
+import com.example.ui.theme.EmeraldSecure
 import com.example.ui.theme.NavyBg
 import com.example.ui.theme.NavyCard
 import com.example.ui.theme.NavyOutline
@@ -111,12 +113,26 @@ fun HomeScreen(
     onUpdateSecuritySettings: (Boolean, Boolean, Boolean) -> Unit,
     onClearLogs: () -> Unit,
     onOpenScanner: () -> Unit,
+    onRequireSupervisorVerification: (() -> Unit) -> Unit,
+    onLockSupervisorMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddLinkDialog by remember { mutableStateOf(false) }
     var showChangePinDialog by remember { mutableStateOf(false) }
     var showEditSchoolDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.isSupervisorUnlocked) {
+        if (!uiState.isSupervisorUnlocked && selectedTab == 3) {
+            selectedTab = 0
+        }
+    }
+
+    val openSupervisorTab = {
+        onRequireSupervisorVerification {
+            selectedTab = 3
+        }
+    }
 
     val navItems = remember {
         listOf(
@@ -175,13 +191,13 @@ fun HomeScreen(
                             )
                         }
                         IconButton(
-                            onClick = { selectedTab = 3 },
+                            onClick = openSupervisorTab,
                             modifier = Modifier.testTag("topbar_admin_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AdminPanelSettings,
-                                contentDescription = "Pengaturan Pengawas",
-                                tint = Color.White
+                                contentDescription = "Mode Pengawas",
+                                tint = if (uiState.isSupervisorUnlocked) EmeraldSecure else Color.White
                             )
                         }
                     },
@@ -201,7 +217,13 @@ fun HomeScreen(
                             val selected = selectedTab == index
                             NavigationBarItem(
                                 selected = selected,
-                                onClick = { selectedTab = index },
+                                onClick = {
+                                    if (index == 3) {
+                                        openSupervisorTab()
+                                    } else {
+                                        selectedTab = index
+                                    }
+                                },
                                 icon = {
                                     NavItemBadgeIcon(
                                         index = index,
@@ -253,7 +275,13 @@ fun HomeScreen(
                             val selected = selectedTab == index
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { selectedTab = index },
+                                onClick = {
+                                    if (index == 3) {
+                                        openSupervisorTab()
+                                    } else {
+                                        selectedTab = index
+                                    }
+                                },
                                 icon = {
                                     NavItemBadgeIcon(
                                         index = index,
@@ -300,7 +328,11 @@ fun HomeScreen(
                                 onAddExamLink = onAddExamLink,
                                 onOpenScanner = onOpenScanner,
                                 onNavigateToLinks = { selectedTab = 1 },
-                                onToggleSecuritySetting = onUpdateSecuritySettings
+                                onToggleSecuritySetting = { screenshots, lockTask, notifications ->
+                                    onRequireSupervisorVerification {
+                                        onUpdateSecuritySettings(screenshots, lockTask, notifications)
+                                    }
+                                }
                             )
 
                             1 -> SavedLinksTab(
@@ -313,16 +345,40 @@ fun HomeScreen(
 
                             2 -> ViolationLogsTab(
                                 violationLogs = violationLogs,
-                                onClearLogs = onClearLogs
+                                onClearLogs = {
+                                    onRequireSupervisorVerification {
+                                        onClearLogs()
+                                    }
+                                }
                             )
 
-                            else -> SupervisorSettingsTab(
-                                uiState = uiState,
-                                onShowChangePinDialog = { showChangePinDialog = true },
-                                onResetDefaultPin = onResetDefaultPin,
-                                onShowEditSchoolDialog = { showEditSchoolDialog = true },
-                                onUpdateSecuritySettings = onUpdateSecuritySettings
-                            )
+                            else -> if (uiState.isSupervisorUnlocked) {
+                                SupervisorSettingsTab(
+                                    uiState = uiState,
+                                    onShowChangePinDialog = { showChangePinDialog = true },
+                                    onResetDefaultPin = onResetDefaultPin,
+                                    onShowEditSchoolDialog = { showEditSchoolDialog = true },
+                                    onUpdateSecuritySettings = onUpdateSecuritySettings,
+                                    onLockSupervisorMode = {
+                                        onLockSupervisorMode()
+                                        selectedTab = 0
+                                    }
+                                )
+                            } else {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(24.dp)
+                                ) {
+                                    Button(
+                                        onClick = openSupervisorTab,
+                                        colors = ButtonDefaults.buttonColors(containerColor = CyanDeep)
+                                    ) {
+                                        Text("Verifikasi PIN Pengawas")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
