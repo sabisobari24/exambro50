@@ -110,7 +110,11 @@ fun ViolationDialog(
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("SAYA MENGERTI & LANJUTKAN UJIAN", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "MENGERTI & LANJUTKAN UJIAN",
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     )
