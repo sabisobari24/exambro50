@@ -476,7 +476,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = newPin,
-                        onValueChange = { if (it.length <= 8 && it.all { ch -> ch.isDigit() }) newPin = it },
+                        onValueChange = { if (it.length <= 12 && it.all { ch -> ch.isDigit() }) newPin = it },
                         label = { Text("PIN Baru") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),

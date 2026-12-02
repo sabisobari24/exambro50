@@ -21,8 +21,8 @@ interface ExamDao {
     @Query("DELETE FROM exam_links WHERE id = :id")
     suspend fun deleteExamLinkById(id: Long)
 
-    @Query("SELECT COUNT(*) FROM exam_links")
-    suspend fun getExamLinkCount(): Int
+    @Query("DELETE FROM exam_links WHERE title = :title AND url = :url")
+    suspend fun deleteExamLinkByTitleAndUrl(title: String, url: String)
 
     @Query("SELECT * FROM violation_logs ORDER BY timestamp DESC")
     fun getAllViolations(): Flow<List<ViolationLog>>

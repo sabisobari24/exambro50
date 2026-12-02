@@ -586,43 +586,32 @@ fun StartExamTab(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Interactive Helper Chips
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    OutlinedButton(
+                        onClick = {
+                            if (inputUrl.isNotBlank()) {
+                                onAddExamLink(inputTitle, inputUrl, "Google Forms")
+                                onDraftChange("", "")
+                            }
+                        },
+                        enabled = inputUrl.isNotBlank(),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .testTag("save_link_button")
                     ) {
-                        OutlinedButton(
-                            onClick = {
-                                onDraftChange(
-                                    "Simulasi Ujian SMPN 50",
-                                    "https://docs.google.com/forms/d/e/1FAIpQLSc-94oP1QInyI22_X_1W9Y_Y9x/viewform"
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp)
-                                .testTag("fill_demo_button")
-                        ) {
-                            Text("Isi Demo", fontSize = 12.sp, color = CyanPrimary)
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                if (inputUrl.isNotBlank()) {
-                                    onAddExamLink(inputTitle, inputUrl, "Google Forms")
-                                    onDraftChange("", "")
-                                }
-                            },
-                            enabled = inputUrl.isNotBlank(),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(42.dp)
-                                .testTag("save_link_button")
-                        ) {
-                            Text("Simpan Link", fontSize = 12.sp, color = CyanPrimary)
-                        }
+                        Icon(
+                            imageVector = Icons.Default.BookmarkAdded,
+                            contentDescription = null,
+                            tint = if (inputUrl.isNotBlank()) CyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Simpan ke Daftar Link Soal",
+                            fontSize = 12.sp,
+                            color = if (inputUrl.isNotBlank()) CyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -1288,7 +1277,7 @@ fun SupervisorSettingsTab(
                         }
                     }
 
-                    if (uiState.teacherPin != "5050") {
+                    if (uiState.teacherPin != "20103599") {
                         Spacer(modifier = Modifier.height(8.dp))
                         TextButton(
                             onClick = onResetDefaultPin,
@@ -1296,7 +1285,7 @@ fun SupervisorSettingsTab(
                         ) {
                             Icon(Icons.Default.RestartAlt, contentDescription = null, tint = CyanPrimary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Reset ke PIN Default (5050)", color = CyanPrimary, fontSize = 12.sp)
+                            Text("Reset ke PIN Default (20103599)", color = CyanPrimary, fontSize = 12.sp)
                         }
                     }
                 }
@@ -1397,7 +1386,7 @@ fun SupervisorSettingsTab(
                             GuideBulletItem("2. Tekan 'MULAI UJIAN SEKARANG' untuk masuk ke mode layar terkunci.")
                             GuideBulletItem("3. Siswa dilarang keluar aplikasi atau berpindah jendela selama ujian.")
                             GuideBulletItem("4. Setiap percobaan keluar atau salah PIN otomatis tercatat di Log Pelanggaran.")
-                            GuideBulletItem("5. PIN default pengawas adalah 5050 (dapat diubah di menu Pengawas).")
+                            GuideBulletItem("5. PIN default pengawas adalah 20103599 (dapat diubah di menu Pengawas).")
                         }
                     }
                 }

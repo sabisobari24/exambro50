@@ -96,7 +96,7 @@ fun PinDialog(
 
                 OutlinedTextField(
                     value = pinText,
-                    onValueChange = { if (it.length <= 8) pinText = it },
+                    onValueChange = { if (it.length <= 12) pinText = it },
                     label = { Text("PIN Pengawas", color = Color(0xFFCBD5E1)) },
                     singleLine = true,
                     isError = isError,

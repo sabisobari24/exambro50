@@ -26,7 +26,7 @@ data class ExamUiState(
     val showViolationAlert: Boolean = false,
     val lastViolationReason: String = "",
     val pinError: Boolean = false,
-    val teacherPin: String = "5050",
+    val teacherPin: String = "20103599",
     val preventScreenshots: Boolean = true,
     val autoLockTask: Boolean = true,
     val blockNotifications: Boolean = true,
@@ -70,19 +70,14 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<ExamUiState> = _uiState.asStateFlow()
 
     init {
-        // Seed sample Google Form link only once on very first launch
+        // Ensure no default/demo exam link is automatically stored before the user adds one
         viewModelScope.launch {
-            if (!prefs.hasSeededDemoLink) {
-                if (dao.getExamLinkCount() == 0) {
-                    dao.insertExamLink(
-                        ExamLink(
-                            title = "Ujian Simulasi Google Form (Demo)",
-                            url = "https://docs.google.com/forms/d/e/1FAIpQLSc-94oP1QInyI22_X_1W9Y_Y9x/viewform",
-                            category = "Google Forms"
-                        )
-                    )
-                }
-                prefs.hasSeededDemoLink = true
+            if (!prefs.hasCleanedLegacyDemoLink) {
+                dao.deleteExamLinkByTitleAndUrl(
+                    title = "Ujian Simulasi Google Form (Demo)",
+                    url = "https://docs.google.com/forms/d/e/1FAIpQLSc-94oP1QInyI22_X_1W9Y_Y9x/viewform"
+                )
+                prefs.hasCleanedLegacyDemoLink = true
             }
         }
     }
@@ -241,8 +236,8 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun resetTeacherPinToDefault() {
-        prefs.teacherPin = "5050"
-        _uiState.value = _uiState.value.copy(teacherPin = "5050")
+        prefs.teacherPin = "20103599"
+        _uiState.value = _uiState.value.copy(teacherPin = "20103599")
     }
 
     fun setDraftExamInput(title: String, url: String) {
