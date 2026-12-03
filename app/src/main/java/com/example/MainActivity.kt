@@ -9,10 +9,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,10 +31,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.example.ui.AppSplashScreen
 import com.example.ui.BarcodeScannerScreen
 import com.example.ui.ExamBrowserScreen
 import com.example.ui.ExamViewModel
 import com.example.ui.GoogleLoginScreen
+import com.example.ui.GoogleLoginSuccessDialog
 import com.example.ui.HomeScreen
 import com.example.ui.PinDialog
 import com.example.ui.ViolationDialog
@@ -63,13 +67,15 @@ class MainActivity : ComponentActivity() {
 
             MyApplicationTheme(themeMode = uiState.themeMode) {
                 val focusManager = LocalFocusManager.current
+                var showSplash by rememberSaveable { mutableStateOf(true) }
                 var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
                 var showGoogleLogin by rememberSaveable { mutableStateOf(false) }
+                var showGoogleLoginSuccessDialog by rememberSaveable { mutableStateOf(false) }
                 var isGoogleSignedIn by remember { mutableStateOf(hasGoogleAuthSession()) }
 
                 SideEffect {
                     val controller = WindowInsetsControllerCompat(window, window.decorView)
-                    val lightBars = !isDarkTheme && !showBarcodeScanner
+                    val lightBars = !isDarkTheme
                     controller.isAppearanceLightStatusBars = lightBars
                     controller.isAppearanceLightNavigationBars = lightBars
                 }
@@ -92,8 +98,10 @@ class MainActivity : ComponentActivity() {
 
                     if (uiState.isExamActive) {
                         focusManager.clearFocus(force = true)
+                        showSplash = false
                         showBarcodeScanner = false
                         showGoogleLogin = false
+                        showGoogleLoginSuccessDialog = false
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         if (uiState.blockNotifications) {
                             hideSystemUI()
@@ -112,132 +120,154 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    val activeScreenKey = when {
-                        uiState.isExamActive && uiState.activeExamUrl != null -> "exam"
-                        showBarcodeScanner -> "scanner"
-                        showGoogleLogin -> "google_login"
-                        else -> "home"
-                    }
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        val activeScreenKey = when {
+                            uiState.isExamActive && uiState.activeExamUrl != null -> "exam"
+                            showBarcodeScanner -> "scanner"
+                            showGoogleLogin -> "google_login"
+                            else -> "home"
+                        }
 
-                    AnimatedContent(
-                        targetState = activeScreenKey,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "root_screen_transition"
-                    ) { screen ->
-                        when (screen) {
-                            "exam" -> ExamBrowserScreen(
-                                url = uiState.activeExamUrl.orEmpty(),
-                                title = uiState.activeExamTitle,
-                                schoolName = uiState.schoolName,
-                                violationCount = uiState.violationCount,
-                                networkStatus = networkStatus,
-                                onRequestExit = { viewModel.requestExitExam() },
-                                onViolationDetected = { type, desc ->
-                                    viewModel.recordViolation(type, desc)
-                                }
-                            )
-
-                            "scanner" -> BarcodeScannerScreen(
-                                schoolName = uiState.schoolName,
-                                onBack = { showBarcodeScanner = false },
-                                onStartExam = { url, title ->
-                                    showBarcodeScanner = false
-                                    viewModel.startExam(url, title)
-                                },
-                                onSaveExamLink = { title, url ->
-                                    viewModel.addExamLink(title, url, category = "Scan Barcode")
-                                },
-                                onUseScannedUrl = { title, url ->
-                                    viewModel.setDraftExamInput(title, url)
-                                    showBarcodeScanner = false
-                                }
-                            )
-
-                            "google_login" -> GoogleLoginScreen(
-                                schoolName = uiState.schoolName,
-                                onBack = {
-                                    isGoogleSignedIn = hasGoogleAuthSession()
-                                    showGoogleLogin = false
-                                },
-                                onLoginCompleted = {
-                                    isGoogleSignedIn = hasGoogleAuthSession()
-                                    showGoogleLogin = false
-                                }
-                            )
-
-                            else -> HomeScreen(
-                                uiState = uiState,
-                                examLinks = examLinks,
-                                violationLogs = violationLogs,
-                                networkStatus = networkStatus,
-                                onRefreshNetwork = { viewModel.refreshNetworkStatus() },
-                                onUpdateThemeMode = { mode -> viewModel.updateThemeMode(mode) },
-                                onToggleThemeQuick = { viewModel.toggleLightDarkMode(isDarkTheme) },
-                                onDraftChange = { title, url ->
-                                    viewModel.setDraftExamInput(title, url)
-                                },
-                                onStartExam = { url, title ->
-                                    focusManager.clearFocus(force = true)
-                                    viewModel.startExam(url, title)
-                                },
-                                onAddExamLink = { title, url, category ->
-                                    viewModel.addExamLink(title, url, category)
-                                },
-                                onDeleteExamLink = { link -> viewModel.deleteExamLink(link) },
-                                onUpdateTeacherPin = { pin -> viewModel.updateTeacherPin(pin) },
-                                onResetDefaultPin = { viewModel.resetTeacherPinToDefault() },
-                                onUpdateSchoolName = { name -> viewModel.updateSchoolName(name) },
-                                onUpdateSecuritySettings = { screenshots, lockTask, notifications ->
-                                    viewModel.updateSecuritySettings(screenshots, lockTask, notifications)
-                                },
-                                onClearLogs = { viewModel.clearViolationLogs() },
-                                onOpenScanner = { showBarcodeScanner = true },
-                                isGoogleSignedIn = isGoogleSignedIn,
-                                onOpenGoogleLogin = { showGoogleLogin = true },
-                                onLogoutGoogleAccount = {
-                                    clearGoogleAuthSession {
-                                        isGoogleSignedIn = false
+                        AnimatedContent(
+                            targetState = activeScreenKey,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "root_screen_transition"
+                        ) { screen ->
+                            when (screen) {
+                                "exam" -> ExamBrowserScreen(
+                                    url = uiState.activeExamUrl.orEmpty(),
+                                    title = uiState.activeExamTitle,
+                                    schoolName = uiState.schoolName,
+                                    violationCount = uiState.violationCount,
+                                    networkStatus = networkStatus,
+                                    onRequestExit = { viewModel.requestExitExam() },
+                                    onViolationDetected = { type, desc ->
+                                        viewModel.recordViolation(type, desc)
                                     }
-                                },
-                                onRequireSupervisorVerification = { action ->
-                                    viewModel.requireSupervisorVerification(action)
-                                },
-                                onLockSupervisorMode = { viewModel.lockSupervisorMode() }
+                                )
+
+                                "scanner" -> BarcodeScannerScreen(
+                                    schoolName = uiState.schoolName,
+                                    onBack = { showBarcodeScanner = false },
+                                    onStartExam = { url, title ->
+                                        showBarcodeScanner = false
+                                        viewModel.startExam(url, title)
+                                    },
+                                    onSaveExamLink = { title, url ->
+                                        viewModel.addExamLink(title, url, category = "Scan Barcode")
+                                    },
+                                    onUseScannedUrl = { title, url ->
+                                        viewModel.setDraftExamInput(title, url)
+                                        showBarcodeScanner = false
+                                    }
+                                )
+
+                                "google_login" -> GoogleLoginScreen(
+                                    schoolName = uiState.schoolName,
+                                    onBack = {
+                                        isGoogleSignedIn = hasGoogleAuthSession()
+                                        showGoogleLogin = false
+                                    },
+                                    onLoginCompleted = {
+                                        isGoogleSignedIn = hasGoogleAuthSession()
+                                        showGoogleLogin = false
+                                        showGoogleLoginSuccessDialog = true
+                                    }
+                                )
+
+                                else -> HomeScreen(
+                                    uiState = uiState,
+                                    examLinks = examLinks,
+                                    violationLogs = violationLogs,
+                                    networkStatus = networkStatus,
+                                    onRefreshNetwork = { viewModel.refreshNetworkStatus() },
+                                    onUpdateThemeMode = { mode -> viewModel.updateThemeMode(mode) },
+                                    onToggleThemeQuick = { viewModel.toggleLightDarkMode(isDarkTheme) },
+                                    onDraftChange = { title, url ->
+                                        viewModel.setDraftExamInput(title, url)
+                                    },
+                                    onStartExam = { url, title ->
+                                        focusManager.clearFocus(force = true)
+                                        viewModel.startExam(url, title)
+                                    },
+                                    onAddExamLink = { title, url, category ->
+                                        viewModel.addExamLink(title, url, category)
+                                    },
+                                    onDeleteExamLink = { link -> viewModel.deleteExamLink(link) },
+                                    onUpdateTeacherPin = { pin -> viewModel.updateTeacherPin(pin) },
+                                    onResetDefaultPin = { viewModel.resetTeacherPinToDefault() },
+                                    onUpdateSchoolName = { name -> viewModel.updateSchoolName(name) },
+                                    onUpdateSecuritySettings = { screenshots, lockTask, notifications ->
+                                        viewModel.updateSecuritySettings(screenshots, lockTask, notifications)
+                                    },
+                                    onClearLogs = { viewModel.clearViolationLogs() },
+                                    onOpenScanner = { showBarcodeScanner = true },
+                                    isGoogleSignedIn = isGoogleSignedIn,
+                                    onOpenGoogleLogin = { showGoogleLogin = true },
+                                    onLogoutGoogleAccount = {
+                                        clearGoogleAuthSession {
+                                            isGoogleSignedIn = false
+                                        }
+                                    },
+                                    onRequireSupervisorVerification = { action ->
+                                        viewModel.requireSupervisorVerification(action)
+                                    },
+                                    onLockSupervisorMode = { viewModel.lockSupervisorMode() }
+                                )
+                            }
+                        }
+
+                        // Modern First-Launch Loading Overlay
+                        AnimatedVisibility(
+                            visible = showSplash && !uiState.isExamActive,
+                            enter = fadeIn(),
+                            exit = fadeOut()
+                        ) {
+                            AppSplashScreen(
+                                schoolName = uiState.schoolName,
+                                onSplashFinished = { showSplash = false }
                             )
                         }
-                    }
 
-                    // Exit PIN Modal Dialog
-                    if (uiState.showPinDialogForExit) {
-                        PinDialog(
-                            title = "Kunci Ujian Aktif",
-                            description = "Masukkan PIN Pengawas / Guru untuk membuka kunci layar dan keluar dari ujian.",
-                            errorMessage = "PIN Salah! Pelanggaran dicatat.",
-                            isError = uiState.pinError,
-                            onConfirmPin = { pin -> viewModel.verifyExitPin(pin) },
-                            onDismiss = { viewModel.dismissPinDialog() }
-                        )
-                    }
+                        // Google Email Login Success Dialog
+                        if (showGoogleLoginSuccessDialog) {
+                            GoogleLoginSuccessDialog(
+                                onDismiss = { showGoogleLoginSuccessDialog = false }
+                            )
+                        }
 
-                    // Supervisor / Admin PIN Verification Dialog
-                    if (uiState.showPinDialogForAdmin) {
-                        PinDialog(
-                            title = "Verifikasi Mode Pengawas",
-                            description = "Masukkan PIN Guru / Pengawas untuk mengakses pengaturan pengawas.",
-                            errorMessage = "PIN Salah! Hanya Guru / Pengawas yang dapat mengakses menu ini.",
-                            isError = uiState.pinError,
-                            onConfirmPin = { pin -> viewModel.verifyAdminPin(pin) },
-                            onDismiss = { viewModel.dismissPinDialog() }
-                        )
-                    }
+                        // Exit PIN Modal Dialog
+                        if (uiState.showPinDialogForExit) {
+                            PinDialog(
+                                title = "Kunci Ujian Aktif",
+                                description = "Masukkan PIN Pengawas / Guru untuk membuka kunci layar dan keluar dari ujian.",
+                                errorMessage = "PIN Salah! Pelanggaran dicatat.",
+                                isError = uiState.pinError,
+                                onConfirmPin = { pin -> viewModel.verifyExitPin(pin) },
+                                onDismiss = { viewModel.dismissPinDialog() }
+                            )
+                        }
 
-                    // Violation Alert Dialog
-                    if (uiState.showViolationAlert) {
-                        ViolationDialog(
-                            violationCount = uiState.violationCount,
-                            reason = uiState.lastViolationReason,
-                            onDismiss = { viewModel.dismissViolationAlert() }
-                        )
+                        // Supervisor / Admin PIN Verification Dialog
+                        if (uiState.showPinDialogForAdmin) {
+                            PinDialog(
+                                title = "Verifikasi Mode Pengawas",
+                                description = "Masukkan PIN Guru / Pengawas untuk mengakses pengaturan pengawas.",
+                                errorMessage = "PIN Salah! Hanya Guru / Pengawas yang dapat mengakses menu ini.",
+                                isError = uiState.pinError,
+                                onConfirmPin = { pin -> viewModel.verifyAdminPin(pin) },
+                                onDismiss = { viewModel.dismissPinDialog() }
+                            )
+                        }
+
+                        // Violation Alert Dialog
+                        if (uiState.showViolationAlert) {
+                            ViolationDialog(
+                                violationCount = uiState.violationCount,
+                                reason = uiState.lastViolationReason,
+                                onDismiss = { viewModel.dismissViolationAlert() }
+                            )
+                        }
                     }
                 }
             }

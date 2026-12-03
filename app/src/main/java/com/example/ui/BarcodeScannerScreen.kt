@@ -25,6 +25,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -108,9 +108,7 @@ import com.example.ui.theme.CyanPrimary
 import com.example.ui.theme.EmeraldSecure
 import com.example.ui.theme.IndigoDeep
 import com.example.ui.theme.JetBrainsMonoFamily
-import com.example.ui.theme.NavyBg
-import com.example.ui.theme.NavyCard
-import com.example.ui.theme.NavyOutline
+import com.example.ui.theme.LocalExamColors
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -125,6 +123,7 @@ fun BarcodeScannerScreen(
     onUseScannedUrl: (title: String, url: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
@@ -205,7 +204,7 @@ fun BarcodeScannerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(NavyBg)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         if (hasCameraPermission) {
             val cameraController = remember {
@@ -292,11 +291,12 @@ fun BarcodeScannerScreen(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = NavyCard.copy(alpha = 0.88f),
+                        shape = RoundedCornerShape(20.dp),
+                        color = ext.cardContainer.copy(alpha = 0.94f),
+                        shadowElevation = 6.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, NavyOutline, RoundedCornerShape(18.dp))
+                            .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -326,6 +326,7 @@ fun BarcodeScannerScreen(
                                         cameraController.enableTorch(isTorchOn)
                                     },
                                     shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, ext.cardBorder),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -334,7 +335,7 @@ fun BarcodeScannerScreen(
                                     Icon(
                                         imageVector = if (isTorchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
                                         contentDescription = "Senter",
-                                        tint = if (isTorchOn) Color(0xFFFBBF24) else CyanPrimary,
+                                        tint = if (isTorchOn) ext.warningContent else ext.accentPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -351,6 +352,7 @@ fun BarcodeScannerScreen(
                                         )
                                     },
                                     shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, ext.cardBorder),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
@@ -359,7 +361,7 @@ fun BarcodeScannerScreen(
                                     Icon(
                                         imageVector = Icons.Default.Image,
                                         contentDescription = "Pilih dari Galeri",
-                                        tint = CyanPrimary,
+                                        tint = ext.accentPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -383,11 +385,12 @@ fun BarcodeScannerScreen(
             ) {
                 Card(
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = NavyCard),
+                    colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 4.dp),
                     modifier = Modifier
                         .widthIn(max = 460.dp)
                         .fillMaxWidth()
-                        .border(1.dp, NavyOutline, RoundedCornerShape(24.dp))
+                        .border(1.dp, ext.cardBorder, RoundedCornerShape(24.dp))
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -443,7 +446,10 @@ fun BarcodeScannerScreen(
                         Button(
                             onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CyanDeep),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CyanDeep,
+                                contentColor = Color.White
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -463,12 +469,13 @@ fun BarcodeScannerScreen(
                                 )
                             },
                             shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, ext.cardBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .testTag("permission_fallback_gallery_button")
                         ) {
-                            Icon(Icons.Default.Image, contentDescription = null, tint = CyanPrimary)
+                            Icon(Icons.Default.Image, contentDescription = null, tint = ext.accentPrimary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Pilih Gambar QR dari Galeri", color = MaterialTheme.colorScheme.onSurface)
                         }
@@ -483,7 +490,7 @@ fun BarcodeScannerScreen(
                                     context.startActivity(intent)
                                 }
                             ) {
-                                Text("Buka Pengaturan Izin Aplikasi", color = CyanPrimary)
+                                Text("Buka Pengaturan Izin Aplikasi", color = ext.accentPrimary)
                             }
                         }
                     }
@@ -491,50 +498,55 @@ fun BarcodeScannerScreen(
             }
         }
 
-        // Top Overlay Header
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // Top Floating Header (Matches Light & Dark Themes cleanly)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = ext.cardContainer.copy(alpha = if (hasCameraPermission) 0.92f else 1f),
+            shadowElevation = if (ext.isDark) 0.dp else 4.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(NavyBg.copy(alpha = 0.9f), Color.Transparent)
-                    )
-                )
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
         ) {
-            IconButton(
-                onClick = onBack,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(NavyCard.copy(alpha = 0.8f))
-                    .testTag("scanner_back_button")
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Kembali",
-                    tint = Color.White
-                )
-            }
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(ext.cardElevated)
+                        .testTag("scanner_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Kembali",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
-            Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Scan Barcode Soal",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = schoolName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = CyanPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Scan Barcode Soal",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = schoolName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.accentPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 
@@ -553,13 +565,14 @@ fun BarcodeScannerScreen(
 
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 8.dp),
                 modifier = Modifier
                     .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .border(
                         1.5.dp,
-                        Brush.linearGradient(listOf(EmeraldSecure, CyanPrimary)),
+                        Brush.linearGradient(listOf(ext.successContent, ext.accentPrimary)),
                         RoundedCornerShape(24.dp)
                     )
             ) {
@@ -567,14 +580,14 @@ fun BarcodeScannerScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = CircleShape,
-                            color = EmeraldSecure.copy(alpha = 0.16f),
+                            color = ext.successContainer,
                             modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = "Berhasil Dipindai",
-                                    tint = EmeraldSecure,
+                                    tint = ext.successContent,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -586,12 +599,12 @@ fun BarcodeScannerScreen(
                             Text(
                                 text = "Barcode Soal Terdeteksi!",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "$scannedFormat • ${if (isUrlLike) "Link Ujian Valid" else "Teks / Token Soal"}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = EmeraldSecure
+                                color = ext.successContent
                             )
                         }
 
@@ -604,7 +617,7 @@ fun BarcodeScannerScreen(
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
                                 contentDescription = "Salin Hasil Scan",
-                                tint = CyanPrimary
+                                tint = ext.accentPrimary
                             )
                         }
                     }
@@ -613,16 +626,16 @@ fun BarcodeScannerScreen(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = NavyBg,
+                        color = ext.cardElevated,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, NavyOutline, RoundedCornerShape(12.dp))
+                            .border(1.dp, ext.cardBorder, RoundedCornerShape(12.dp))
                     ) {
                         Text(
                             text = code,
                             fontFamily = JetBrainsMonoFamily,
                             fontSize = 12.sp,
-                            color = CyanPrimary,
+                            color = ext.codeText,
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(12.dp)
@@ -637,10 +650,10 @@ fun BarcodeScannerScreen(
                         label = { Text("Judul Mata Pelajaran / Soal") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = CyanPrimary,
-                            unfocusedBorderColor = NavyOutline
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = ext.accentPrimary,
+                            unfocusedBorderColor = ext.cardBorder
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -651,7 +664,10 @@ fun BarcodeScannerScreen(
                         Button(
                             onClick = { onStartExam(code, customExamTitle) },
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = CyanDeep),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CyanDeep,
+                                contentColor = Color.White
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -674,27 +690,29 @@ fun BarcodeScannerScreen(
                                     onUseScannedUrl(customExamTitle, code)
                                 },
                                 shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, ext.cardBorder),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
                                     .testTag("scanner_save_link_button")
                             ) {
-                                Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = CyanPrimary, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = ext.accentPrimary, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Simpan Link", color = Color.White, fontSize = 12.sp)
+                                Text("Simpan Link", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                             }
 
                             OutlinedButton(
                                 onClick = { scannedCode = null },
                                 shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, ext.cardBorder),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
                                     .testTag("scanner_rescan_button")
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, tint = CyanPrimary, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Refresh, contentDescription = null, tint = ext.accentPrimary, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Scan Ulang", color = Color.White, fontSize = 12.sp)
+                                Text("Scan Ulang", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                             }
                         }
                     } else {
@@ -705,7 +723,10 @@ fun BarcodeScannerScreen(
                             Button(
                                 onClick = { onUseScannedUrl(customExamTitle, code) },
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = CyanDeep),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = CyanDeep,
+                                    contentColor = Color.White
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
@@ -717,12 +738,13 @@ fun BarcodeScannerScreen(
                             OutlinedButton(
                                 onClick = { scannedCode = null },
                                 shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, ext.cardBorder),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
                                     .testTag("scanner_rescan_code_button")
                             ) {
-                                Text("Scan Ulang", color = Color.White)
+                                Text("Scan Ulang", color = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }
@@ -759,7 +781,7 @@ private fun ScannerViewfinderOverlay(
         val cornerRadius = 24.dp.toPx()
 
         // Dimmed background
-        drawRect(color = Color.Black.copy(alpha = 0.62f))
+        drawRect(color = Color.Black.copy(alpha = 0.58f))
 
         // Transparent scan cutout
         drawRoundRect(
@@ -772,7 +794,7 @@ private fun ScannerViewfinderOverlay(
 
         // Subtle frame border
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.28f),
+            color = Color.White.copy(alpha = 0.35f),
             topLeft = Offset(left, top),
             size = Size(frameSize, frameSize),
             cornerRadius = CornerRadius(cornerRadius, cornerRadius),
