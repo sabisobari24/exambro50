@@ -341,70 +341,77 @@ fun StartExamTab(
                 Card(
                     onClick = onOpenScanner,
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 4.dp),
+                    colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 2.dp),
                     modifier = Modifier
                         .weight(1.35f)
                         .height(124.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(CyanDeep, IndigoDeep)
-                            )
-                        )
+                        .border(1.dp, ext.accentPrimary.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
                         .testTag("bento_scan_barcode_card")
                 ) {
-                    Column(
-                        verticalArrangement = Arrangement.SpaceBetween,
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        ext.heroGradientStart,
+                                        ext.heroGradientMid
+                                    )
+                                )
+                            )
                             .padding(14.dp)
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White.copy(alpha = 0.2f),
-                                modifier = Modifier.size(40.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.QrCodeScanner,
-                                        contentDescription = "Scan Barcode Soal",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(22.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = ext.accentPrimary.copy(alpha = 0.14f),
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.QrCodeScanner,
+                                            contentDescription = "Scan Barcode Soal",
+                                            tint = ext.accentPrimary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = "SCAN",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ext.accentPrimary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
                             }
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.22f)
-                            ) {
+
+                            Column {
                                 Text(
-                                    text = "SCAN",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    text = "Scan Barcode Soal",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "QR Google Form / CBT",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-
-                        Column {
-                            Text(
-                                text = "Scan Barcode Soal",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "QR Google Form / CBT",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.88f)
-                            )
                         }
                     }
                 }
