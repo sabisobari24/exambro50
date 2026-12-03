@@ -12,9 +12,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -35,7 +39,7 @@ import com.example.ui.ViolationDialog
 import com.example.ui.clearGoogleAuthSession
 import com.example.ui.hasGoogleAuthSession
 import com.example.ui.theme.MyApplicationTheme
-import com.example.ui.theme.NavyBg
+import com.example.ui.theme.ThemeMode
 
 class MainActivity : ComponentActivity() {
     private val viewModel: ExamViewModel by viewModels()
@@ -45,13 +49,30 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
-            MyApplicationTheme {
-                val uiState by viewModel.uiState.collectAsState()
-                val examLinks by viewModel.examLinks.collectAsState()
-                val violationLogs by viewModel.violationLogs.collectAsState()
+            val uiState by viewModel.uiState.collectAsState()
+            val examLinks by viewModel.examLinks.collectAsState()
+            val violationLogs by viewModel.violationLogs.collectAsState()
+            val networkStatus by viewModel.networkStatus.collectAsState()
+
+            val systemDark = isSystemInDarkTheme()
+            val isDarkTheme = when (uiState.themeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> systemDark
+            }
+
+            MyApplicationTheme(themeMode = uiState.themeMode) {
+                val focusManager = LocalFocusManager.current
                 var showBarcodeScanner by rememberSaveable { mutableStateOf(false) }
                 var showGoogleLogin by rememberSaveable { mutableStateOf(false) }
                 var isGoogleSignedIn by remember { mutableStateOf(hasGoogleAuthSession()) }
+
+                SideEffect {
+                    val controller = WindowInsetsControllerCompat(window, window.decorView)
+                    val lightBars = !isDarkTheme && !showBarcodeScanner
+                    controller.isAppearanceLightStatusBars = lightBars
+                    controller.isAppearanceLightNavigationBars = lightBars
+                }
 
                 // Security & Screen Lock Window handling
                 LaunchedEffect(
@@ -70,6 +91,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (uiState.isExamActive) {
+                        focusManager.clearFocus(force = true)
                         showBarcodeScanner = false
                         showGoogleLogin = false
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -88,7 +110,7 @@ class MainActivity : ComponentActivity() {
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = NavyBg
+                    color = MaterialTheme.colorScheme.background
                 ) {
                     val activeScreenKey = when {
                         uiState.isExamActive && uiState.activeExamUrl != null -> "exam"
@@ -108,6 +130,7 @@ class MainActivity : ComponentActivity() {
                                 title = uiState.activeExamTitle,
                                 schoolName = uiState.schoolName,
                                 violationCount = uiState.violationCount,
+                                networkStatus = networkStatus,
                                 onRequestExit = { viewModel.requestExitExam() },
                                 onViolationDetected = { type, desc ->
                                     viewModel.recordViolation(type, desc)
@@ -146,10 +169,17 @@ class MainActivity : ComponentActivity() {
                                 uiState = uiState,
                                 examLinks = examLinks,
                                 violationLogs = violationLogs,
+                                networkStatus = networkStatus,
+                                onRefreshNetwork = { viewModel.refreshNetworkStatus() },
+                                onUpdateThemeMode = { mode -> viewModel.updateThemeMode(mode) },
+                                onToggleThemeQuick = { viewModel.toggleLightDarkMode(isDarkTheme) },
                                 onDraftChange = { title, url ->
                                     viewModel.setDraftExamInput(title, url)
                                 },
-                                onStartExam = { url, title -> viewModel.startExam(url, title) },
+                                onStartExam = { url, title ->
+                                    focusManager.clearFocus(force = true)
+                                    viewModel.startExam(url, title)
+                                },
                                 onAddExamLink = { title, url, category ->
                                     viewModel.addExamLink(title, url, category)
                                 },
@@ -217,7 +247,12 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         val state = viewModel.uiState.value
-        if (state.isExamActive && !hasFocus && !state.showPinDialogForExit && !state.showViolationAlert) {
+        if (state.isExamActive &&
+            !hasFocus &&
+            !viewModel.isWithinFocusGraceWindow() &&
+            !isChangingConfigurations &&
+            !isFinishing
+        ) {
             viewModel.recordViolation(
                 "Swipe Layar / Kehilangan Fokus",
                 "Siswa menggeser panel notifikasi, membuka Recent Apps, atau mencoba keluar dari layar ujian!"
@@ -227,7 +262,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (viewModel.uiState.value.isExamActive) {
+        val state = viewModel.uiState.value
+        if (state.isExamActive &&
+            !viewModel.isWithinFocusGraceWindow() &&
+            !isChangingConfigurations &&
+            !isFinishing
+        ) {
             viewModel.recordViolation(
                 "Aplikasi Meminimalkan / Home Pressed",
                 "Siswa mencoba keluar aplikasi atau menekan tombol Home / Recents Apps!"
@@ -237,7 +277,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (viewModel.uiState.value.isExamActive) {
+        val state = viewModel.uiState.value
+        if (state.isExamActive &&
+            !viewModel.isWithinFocusGraceWindow() &&
+            !isChangingConfigurations &&
+            !isFinishing
+        ) {
             viewModel.recordViolation(
                 "Focus Lost / Pause",
                 "Layar beralih atau aplikasi terkeluar dari fokus utama."

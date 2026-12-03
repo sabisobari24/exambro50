@@ -1,16 +1,12 @@
 package com.example.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,6 +36,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.CyanDeep
+import com.example.ui.theme.LocalExamColors
 
 @Composable
 fun PinDialog(
@@ -51,15 +49,16 @@ fun PinDialog(
     onDismiss: () -> Unit
 ) {
     var pinText by remember { mutableStateOf("") }
+    val ext = LocalExamColors.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(20.dp),
-        containerColor = Color(0xFF1E293B),
+        shape = RoundedCornerShape(24.dp),
+        containerColor = ext.cardContainer,
         icon = {
             Surface(
                 shape = CircleShape,
-                color = Color(0xFF0284C7),
+                color = CyanDeep,
                 modifier = Modifier.size(56.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -75,7 +74,7 @@ fun PinDialog(
         title = {
             Text(
                 text = title,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
@@ -88,7 +87,7 @@ fun PinDialog(
             ) {
                 Text(
                     text = description,
-                    color = Color(0xFF94A3B8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = 16.dp)
@@ -97,17 +96,18 @@ fun PinDialog(
                 OutlinedTextField(
                     value = pinText,
                     onValueChange = { if (it.length <= 12) pinText = it },
-                    label = { Text("PIN Pengawas", color = Color(0xFFCBD5E1)) },
+                    label = { Text("PIN Pengawas") },
                     singleLine = true,
                     isError = isError,
+                    shape = RoundedCornerShape(14.dp),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = Color(0xFF38BDF8),
-                        unfocusedBorderColor = Color(0xFF475569),
-                        errorBorderColor = Color(0xFFEF4444)
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedBorderColor = ext.accentPrimary,
+                        unfocusedBorderColor = ext.cardBorder,
+                        errorBorderColor = MaterialTheme.colorScheme.error
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -116,7 +116,7 @@ fun PinDialog(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = errorMessage,
-                        color = Color(0xFFEF4444),
+                        color = MaterialTheme.colorScheme.error,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -129,17 +129,17 @@ fun PinDialog(
                 onClick = { onConfirmPin(pinText) },
                 enabled = pinText.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF0284C7),
+                    containerColor = CyanDeep,
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Konfirmasi PIN", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal", color = Color(0xFF94A3B8))
+                Text("Batal", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

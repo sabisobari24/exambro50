@@ -1,12 +1,16 @@
 package com.example.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
 import com.example.data.ExamLink
 import com.example.data.ExamPreferences
 import com.example.data.ViolationLog
+import com.example.ui.theme.ThemeMode
+import com.example.util.NetworkMonitor
+import com.example.util.NetworkStatus
 import com.example.util.ViolationAlertPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +35,7 @@ data class ExamUiState(
     val autoLockTask: Boolean = true,
     val blockNotifications: Boolean = true,
     val schoolName: String = "SMP Negeri 50 Jakarta",
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val draftExamTitle: String = "",
     val draftExamUrl: String = ""
 )
@@ -40,9 +45,14 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     private val dao = db.examDao()
     val prefs = ExamPreferences(application)
     private val alertPlayer = ViolationAlertPlayer(application)
-    private var lastViolationAtMs: Long = 0L
+    private val networkMonitor = NetworkMonitor(application)
 
+    private var lastViolationAtMs: Long = 0L
+    private var examLaunchGraceUntilElapsedMs: Long = 0L
+    private var dialogGraceUntilElapsedMs: Long = 0L
     private var pendingSupervisorAction: (() -> Unit)? = null
+
+    val networkStatus: StateFlow<NetworkStatus> = networkMonitor.networkStatus
 
     val examLinks: StateFlow<List<ExamLink>> = dao.getAllExamLinks()
         .stateIn(
@@ -64,13 +74,13 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
             preventScreenshots = prefs.preventScreenshots,
             autoLockTask = prefs.autoLockTask,
             blockNotifications = prefs.blockNotifications,
-            schoolName = prefs.schoolName
+            schoolName = prefs.schoolName,
+            themeMode = prefs.themeMode
         )
     )
     val uiState: StateFlow<ExamUiState> = _uiState.asStateFlow()
 
     init {
-        // Ensure no default/demo exam link is automatically stored before the user adds one
         viewModelScope.launch {
             if (!prefs.hasCleanedLegacyDemoLink) {
                 dao.deleteExamLinkByTitleAndUrl(
@@ -88,7 +98,12 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
             formattedUrl = "https://$formattedUrl"
         }
 
+        // Grace window so Android Screen Pinning dialog, immersive bar hiding, FLAG_SECURE,
+        // and keyboard dismissal do NOT trigger a false violation on launch.
+        examLaunchGraceUntilElapsedMs = SystemClock.elapsedRealtime() + 4500L
+        lastViolationAtMs = 0L
         pendingSupervisorAction = null
+
         _uiState.value = _uiState.value.copy(
             activeExamUrl = formattedUrl,
             activeExamTitle = if (title.isBlank()) "Ujian Google Form" else title,
@@ -97,11 +112,27 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
             violationCount = 0,
             showPinDialogForExit = false,
             showPinDialogForAdmin = false,
+            showViolationAlert = false,
             pinError = false
         )
     }
 
+    fun isWithinFocusGraceWindow(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        val state = _uiState.value
+        return now < examLaunchGraceUntilElapsedMs ||
+            now < dialogGraceUntilElapsedMs ||
+            state.showPinDialogForExit ||
+            state.showPinDialogForAdmin ||
+            state.showViolationAlert
+    }
+
+    fun refreshNetworkStatus() {
+        networkMonitor.refresh()
+    }
+
     fun requestExitExam() {
+        dialogGraceUntilElapsedMs = SystemClock.elapsedRealtime() + 800L
         _uiState.value = _uiState.value.copy(
             showPinDialogForExit = true,
             pinError = false
@@ -130,6 +161,7 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissPinDialog() {
+        dialogGraceUntilElapsedMs = SystemClock.elapsedRealtime() + 800L
         pendingSupervisorAction = null
         _uiState.value = _uiState.value.copy(
             showPinDialogForExit = false,
@@ -174,10 +206,17 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     fun recordViolation(type: String, description: String) {
         if (!_uiState.value.isExamActive) return
 
+        val isPinError = type.contains("PIN", ignoreCase = true)
+        val isBackSwipe = type.contains("Back", ignoreCase = true)
+
+        // Never treat system startup transitions (LockTask prompt / keyboard hide) as focus-loss violations
+        if (!isPinError && !isBackSwipe && SystemClock.elapsedRealtime() < examLaunchGraceUntilElapsedMs) {
+            return
+        }
+
         alertPlayer.playWarningSound()
 
         val now = System.currentTimeMillis()
-        val isPinError = type.contains("PIN", ignoreCase = true)
         if (!isPinError && now - lastViolationAtMs < 1500L) {
             return
         }
@@ -202,6 +241,7 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun dismissViolationAlert() {
+        dialogGraceUntilElapsedMs = SystemClock.elapsedRealtime() + 800L
         _uiState.value = _uiState.value.copy(showViolationAlert = false)
     }
 
@@ -247,6 +287,16 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    fun updateThemeMode(mode: ThemeMode) {
+        prefs.themeMode = mode
+        _uiState.value = _uiState.value.copy(themeMode = mode)
+    }
+
+    fun toggleLightDarkMode(currentlyDark: Boolean) {
+        val next = if (currentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
+        updateThemeMode(next)
+    }
+
     fun updateSecuritySettings(preventScreenshots: Boolean, autoLockTask: Boolean, blockNotifications: Boolean) {
         prefs.preventScreenshots = preventScreenshots
         prefs.autoLockTask = autoLockTask
@@ -273,5 +323,6 @@ class ExamViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         alertPlayer.release()
+        networkMonitor.release()
     }
 }

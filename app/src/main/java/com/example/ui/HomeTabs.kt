@@ -42,17 +42,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkAdded
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -60,7 +64,6 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
@@ -106,21 +109,15 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.ExamLink
 import com.example.data.ViolationLog
-import com.example.ui.theme.AmberWarning
-import com.example.ui.theme.CrimsonAlert
-import com.example.ui.theme.CrimsonDeep
 import com.example.ui.theme.CyanDeep
 import com.example.ui.theme.CyanPrimary
-import com.example.ui.theme.EmeraldDeep
-import com.example.ui.theme.EmeraldSecure
+import com.example.ui.theme.EmeraldLight
 import com.example.ui.theme.IndigoAccent
 import com.example.ui.theme.IndigoDeep
 import com.example.ui.theme.JetBrainsMonoFamily
-import com.example.ui.theme.NavyBg
-import com.example.ui.theme.NavyCard
-import com.example.ui.theme.NavyCardElevated
-import com.example.ui.theme.NavyOutline
-import com.example.ui.theme.RoseDanger
+import com.example.ui.theme.LocalExamColors
+import com.example.ui.theme.ThemeMode
+import com.example.util.NetworkStatus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -130,6 +127,8 @@ fun StartExamTab(
     uiState: ExamUiState,
     savedLinksCount: Int,
     isGoogleSignedIn: Boolean,
+    networkStatus: NetworkStatus,
+    onRefreshNetwork: () -> Unit,
     onDraftChange: (String, String) -> Unit,
     onStartExam: (String, String) -> Unit,
     onAddExamLink: (String, String, String) -> Unit,
@@ -140,6 +139,7 @@ fun StartExamTab(
     onToggleSecuritySetting: (Boolean, Boolean, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
@@ -167,20 +167,25 @@ fun StartExamTab(
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = modifier.fillMaxSize()
     ) {
         // 1. Hero School & Live Security Status Card
         item {
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 3.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
                         1.dp,
                         Brush.linearGradient(
-                            listOf(CyanPrimary.copy(alpha = 0.45f), IndigoAccent.copy(alpha = 0.3f), NavyOutline)
+                            listOf(
+                                ext.accentPrimary.copy(alpha = 0.45f),
+                                ext.accentSecondary.copy(alpha = 0.3f),
+                                ext.cardBorder
+                            )
                         ),
                         RoundedCornerShape(24.dp)
                     )
@@ -191,9 +196,9 @@ fun StartExamTab(
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    NavyCard,
-                                    IndigoDeep.copy(alpha = 0.24f),
-                                    CyanDeep.copy(alpha = 0.16f)
+                                    ext.heroGradientStart,
+                                    ext.heroGradientMid,
+                                    ext.heroGradientEnd
                                 )
                             )
                         )
@@ -210,7 +215,7 @@ fun StartExamTab(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .border(1.dp, CyanPrimary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                                    .border(1.dp, ext.accentPrimary.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                             )
 
                             Spacer(modifier = Modifier.width(14.dp))
@@ -218,7 +223,7 @@ fun StartExamTab(
                             Column(modifier = Modifier.weight(1f)) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = EmeraldDeep.copy(alpha = 0.85f)
+                                    color = ext.successContainer
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -229,13 +234,13 @@ fun StartExamTab(
                                                 .size(7.dp)
                                                 .alpha(pulseAlpha)
                                                 .clip(CircleShape)
-                                                .background(EmeraldSecure)
+                                                .background(ext.successContent)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "MODE PENGAWAS SIAP",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = EmeraldSecure,
+                                            color = ext.successContent,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -246,7 +251,7 @@ fun StartExamTab(
                                 Text(
                                     text = uiState.schoolName,
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -259,7 +264,7 @@ fun StartExamTab(
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
-                        HorizontalDivider(color = NavyOutline.copy(alpha = 0.7f))
+                        HorizontalDivider(color = ext.cardBorder.copy(alpha = 0.7f))
                         Spacer(modifier = Modifier.height(12.dp))
 
                         // Interactive Quick Toggle Security Chips
@@ -318,7 +323,15 @@ fun StartExamTab(
             }
         }
 
-        // 2. Bento Quick Actions: Scan Barcode Soal & Saved Links
+        // 2. Real-time Device Network & Signal Strength Card
+        item {
+            NetworkStatusCard(
+                status = networkStatus,
+                onRefresh = onRefreshNetwork
+            )
+        }
+
+        // 3. Bento Quick Actions: Scan Barcode Soal & Saved Links
         item {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -329,6 +342,7 @@ fun StartExamTab(
                     onClick = onOpenScanner,
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 4.dp),
                     modifier = Modifier
                         .weight(1.35f)
                         .height(124.dp)
@@ -353,7 +367,7 @@ fun StartExamTab(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color.White.copy(alpha = 0.18f),
+                                color = Color.White.copy(alpha = 0.2f),
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -367,10 +381,10 @@ fun StartExamTab(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.2f)
+                                color = Color.White.copy(alpha = 0.22f)
                             ) {
                                 Text(
-                                    text = "BARU",
+                                    text = "SCAN",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -389,7 +403,7 @@ fun StartExamTab(
                             Text(
                                 text = "QR Google Form / CBT",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.85f)
+                                color = Color.White.copy(alpha = 0.88f)
                             )
                         }
                     }
@@ -399,11 +413,12 @@ fun StartExamTab(
                 Card(
                     onClick = onNavigateToLinks,
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = NavyCard),
+                    colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 2.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(124.dp)
-                        .border(1.dp, NavyOutline, RoundedCornerShape(20.dp))
+                        .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
                         .testTag("bento_saved_links_card")
                 ) {
                     Column(
@@ -419,14 +434,14 @@ fun StartExamTab(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = CyanPrimary.copy(alpha = 0.15f),
+                                color = ext.accentPrimary.copy(alpha = 0.14f),
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.BookmarkAdded,
                                         contentDescription = "Link Soal Tersimpan",
-                                        tint = CyanPrimary,
+                                        tint = ext.accentPrimary,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
@@ -442,7 +457,7 @@ fun StartExamTab(
                             Text(
                                 text = "$savedLinksCount Soal",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -456,14 +471,15 @@ fun StartExamTab(
             }
         }
 
-        // 3. Interactive Exam Link Input & Launch Card
+        // 4. Interactive Exam Link Input & Launch Card
         item {
             Card(
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, NavyOutline, RoundedCornerShape(22.dp))
+                    .border(1.dp, ext.cardBorder, RoundedCornerShape(22.dp))
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
@@ -475,14 +491,14 @@ fun StartExamTab(
                             Icon(
                                 imageVector = Icons.Default.Link,
                                 contentDescription = null,
-                                tint = CyanPrimary,
+                                tint = ext.accentPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Input Link Ujian / CBT",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
 
@@ -491,13 +507,13 @@ fun StartExamTab(
                                 inputUrl.contains("docs.google.com/forms", ignoreCase = true)
                             Surface(
                                 shape = CircleShape,
-                                color = if (isGoogleForm) EmeraldDeep else CyanDeep.copy(alpha = 0.35f)
+                                color = if (isGoogleForm) ext.successContainer else MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
                                     text = if (isGoogleForm) "Google Form" else "Siap Dibuka",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isGoogleForm) EmeraldSecure else CyanPrimary,
+                                    color = if (isGoogleForm) ext.successContent else ext.accentPrimary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
@@ -514,10 +530,10 @@ fun StartExamTab(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = CyanPrimary,
-                            unfocusedBorderColor = NavyOutline
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = ext.accentPrimary,
+                            unfocusedBorderColor = ext.cardBorder
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -558,7 +574,7 @@ fun StartExamTab(
                                     Icon(
                                         imageVector = Icons.Default.ContentPaste,
                                         contentDescription = "Tempel Link",
-                                        tint = CyanPrimary
+                                        tint = ext.accentPrimary
                                     )
                                 }
                                 IconButton(
@@ -568,16 +584,16 @@ fun StartExamTab(
                                     Icon(
                                         imageVector = Icons.Default.QrCodeScanner,
                                         contentDescription = "Scan Barcode Soal",
-                                        tint = IndigoAccent
+                                        tint = ext.accentSecondary
                                     )
                                 }
                             }
                         },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = CyanPrimary,
-                            unfocusedBorderColor = NavyOutline
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = ext.accentPrimary,
+                            unfocusedBorderColor = ext.cardBorder
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -603,14 +619,14 @@ fun StartExamTab(
                         Icon(
                             imageVector = Icons.Default.BookmarkAdded,
                             contentDescription = null,
-                            tint = if (inputUrl.isNotBlank()) CyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (inputUrl.isNotBlank()) ext.accentPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Simpan ke Daftar Link Soal",
                             fontSize = 12.sp,
-                            color = if (inputUrl.isNotBlank()) CyanPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (inputUrl.isNotBlank()) ext.accentPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -627,7 +643,7 @@ fun StartExamTab(
                                 if (inputUrl.isNotBlank()) {
                                     Brush.horizontalGradient(listOf(CyanDeep, IndigoDeep))
                                 } else {
-                                    Brush.horizontalGradient(listOf(NavyCardElevated, NavyCardElevated))
+                                    Brush.horizontalGradient(listOf(ext.cardElevated, ext.cardElevated))
                                 }
                             )
                     ) {
@@ -663,14 +679,15 @@ fun StartExamTab(
             }
         }
 
-        // 4. DND Tip Banner
+        // 5. DND Tip Banner
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 1.5.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, AmberWarning.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+                    .border(1.dp, ext.warningContent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -678,14 +695,14 @@ fun StartExamTab(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = AmberWarning.copy(alpha = 0.14f),
+                        color = ext.warningContainer,
                         modifier = Modifier.size(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.NotificationsOff,
                                 contentDescription = null,
-                                tint = AmberWarning,
+                                tint = ext.warningContent,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -695,7 +712,7 @@ fun StartExamTab(
                         Text(
                             text = "Aktifkan Mode Jangan Ganggu",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Blokir pop-up WhatsApp dan pesan masuk selama ujian.",
@@ -713,22 +730,23 @@ fun StartExamTab(
                         },
                         modifier = Modifier.testTag("dnd_settings_button")
                     ) {
-                        Text("Atur", color = CyanPrimary, fontWeight = FontWeight.Bold)
+                        Text("Atur", color = ext.accentPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        // 5. Student Email / Google Account Pre-Exam Login Card
+        // 6. Student Email / Google Account Pre-Exam Login Card
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 1.5.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
                         1.dp,
-                        if (isGoogleSignedIn) EmeraldSecure.copy(alpha = 0.4f) else CyanPrimary.copy(alpha = 0.35f),
+                        if (isGoogleSignedIn) ext.successContent.copy(alpha = 0.4f) else ext.accentPrimary.copy(alpha = 0.35f),
                         RoundedCornerShape(18.dp)
                     )
             ) {
@@ -738,14 +756,14 @@ fun StartExamTab(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = if (isGoogleSignedIn) EmeraldDeep else CyanDeep.copy(alpha = 0.25f),
+                        color = if (isGoogleSignedIn) ext.successContainer else MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.size(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (isGoogleSignedIn) Icons.Default.CheckCircle else Icons.Default.Person,
                                 contentDescription = null,
-                                tint = if (isGoogleSignedIn) EmeraldSecure else CyanPrimary,
+                                tint = if (isGoogleSignedIn) ext.successContent else ext.accentPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -755,7 +773,7 @@ fun StartExamTab(
                         Text(
                             text = if (isGoogleSignedIn) "Email Siswa Terhubung" else "Login Email Siswa (Google Form)",
                             style = MaterialTheme.typography.labelLarge,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = if (isGoogleSignedIn) {
@@ -772,14 +790,14 @@ fun StartExamTab(
                             onClick = onLogoutGoogleAccount,
                             modifier = Modifier.testTag("logout_google_button")
                         ) {
-                            Text("Ganti", color = RoseDanger, fontWeight = FontWeight.Bold)
+                            Text("Ganti", color = ext.dangerContent, fontWeight = FontWeight.Bold)
                         }
                     } else {
                         TextButton(
                             onClick = onOpenGoogleLogin,
                             modifier = Modifier.testTag("open_google_login_button")
                         ) {
-                            Text("Masuk", color = CyanPrimary, fontWeight = FontWeight.Bold)
+                            Text("Masuk", color = ext.accentPrimary, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -797,6 +815,7 @@ fun SavedLinksTab(
     onOpenScanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
     var searchQuery by remember { mutableStateOf("") }
     val filteredLinks = remember(examLinks, searchQuery) {
         if (searchQuery.isBlank()) examLinks
@@ -818,11 +837,11 @@ fun SavedLinksTab(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Bank Link Ujian",
                         style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
                         text = "${examLinks.size} soal tersimpan siap dikerjakan",
@@ -837,18 +856,21 @@ fun SavedLinksTab(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(IndigoDeep.copy(alpha = 0.45f))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
                             .testTag("links_tab_scan_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.QrCodeScanner,
                             contentDescription = "Scan QR Tambah Soal",
-                            tint = CyanPrimary
+                            tint = ext.accentPrimary
                         )
                     }
                     Button(
                         onClick = onShowAddDialog,
-                        colors = ButtonDefaults.buttonColors(containerColor = CyanDeep),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CyanDeep,
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .height(44.dp)
@@ -868,7 +890,7 @@ fun SavedLinksTab(
                 onValueChange = { searchQuery = it },
                 placeholder = { Text("Cari judul ujian atau URL...") },
                 leadingIcon = {
-                    Icon(Icons.Default.Search, contentDescription = null, tint = CyanPrimary)
+                    Icon(Icons.Default.Search, contentDescription = null, tint = ext.accentPrimary)
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -880,10 +902,10 @@ fun SavedLinksTab(
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedBorderColor = CyanPrimary,
-                    unfocusedBorderColor = NavyOutline
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedBorderColor = ext.accentPrimary,
+                    unfocusedBorderColor = ext.cardBorder
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -895,10 +917,11 @@ fun SavedLinksTab(
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = NavyCard),
+                    colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, NavyOutline, RoundedCornerShape(20.dp))
+                        .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -909,14 +932,14 @@ fun SavedLinksTab(
                         Icon(
                             imageVector = Icons.Default.QrCodeScanner,
                             contentDescription = null,
-                            tint = CyanPrimary,
+                            tint = ext.accentPrimary,
                             modifier = Modifier.size(44.dp)
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = if (examLinks.isEmpty()) "Belum Ada Link Soal" else "Tidak Ditemukan",
                             style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -932,10 +955,11 @@ fun SavedLinksTab(
             items(filteredLinks, key = { it.id }) { link ->
                 Card(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = NavyCard),
+                    colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 1.5.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, NavyOutline, RoundedCornerShape(18.dp))
+                        .border(1.dp, ext.cardBorder, RoundedCornerShape(18.dp))
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -946,13 +970,13 @@ fun SavedLinksTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Surface(
                                 shape = CircleShape,
-                                color = IndigoDeep.copy(alpha = 0.35f)
+                                color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Text(
                                     text = link.category,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = IndigoAccent,
+                                    color = ext.accentSecondary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
                             }
@@ -960,7 +984,7 @@ fun SavedLinksTab(
                             Text(
                                 text = link.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -969,7 +993,7 @@ fun SavedLinksTab(
                                 text = link.url,
                                 fontFamily = JetBrainsMonoFamily,
                                 fontSize = 11.sp,
-                                color = CyanPrimary,
+                                color = ext.codeText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -982,13 +1006,16 @@ fun SavedLinksTab(
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
                                 contentDescription = "Hapus Link",
-                                tint = RoseDanger
+                                tint = ext.dangerContent
                             )
                         }
 
                         Button(
                             onClick = { onStartExam(link.url, link.title) },
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldDeep),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EmeraldLight,
+                                contentColor = Color.White
+                            ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .height(44.dp)
@@ -997,7 +1024,7 @@ fun SavedLinksTab(
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
                                 contentDescription = null,
-                                tint = EmeraldSecure,
+                                tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -1016,6 +1043,8 @@ fun ViolationLogsTab(
     onClearLogs: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1025,13 +1054,13 @@ fun ViolationLogsTab(
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (violationLogs.isEmpty()) EmeraldDeep.copy(alpha = 0.3f) else CrimsonDeep.copy(alpha = 0.45f)
+                    containerColor = if (violationLogs.isEmpty()) ext.successContainer else ext.dangerContainer
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
                         1.dp,
-                        if (violationLogs.isEmpty()) EmeraldSecure.copy(alpha = 0.4f) else RoseDanger.copy(alpha = 0.45f),
+                        if (violationLogs.isEmpty()) ext.successContent.copy(alpha = 0.4f) else ext.dangerContent.copy(alpha = 0.45f),
                         RoundedCornerShape(20.dp)
                     )
             ) {
@@ -1041,14 +1070,18 @@ fun ViolationLogsTab(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (violationLogs.isEmpty()) EmeraldSecure.copy(alpha = 0.2f) else CrimsonAlert.copy(alpha = 0.25f),
+                        color = if (violationLogs.isEmpty()) {
+                            ext.successContent.copy(alpha = 0.16f)
+                        } else {
+                            ext.dangerContent.copy(alpha = 0.16f)
+                        },
                         modifier = Modifier.size(48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (violationLogs.isEmpty()) Icons.Default.CheckCircle else Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = if (violationLogs.isEmpty()) EmeraldSecure else AmberWarning,
+                                tint = if (violationLogs.isEmpty()) ext.successContent else ext.warningContent,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -1060,7 +1093,7 @@ fun ViolationLogsTab(
                         Text(
                             text = if (violationLogs.isEmpty()) "Integritas Ujian Bersih" else "${violationLogs.size} Aktivitas Mencurigakan",
                             style = MaterialTheme.typography.titleMedium,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = if (violationLogs.isEmpty()) {
@@ -1069,7 +1102,7 @@ fun ViolationLogsTab(
                                 "Catatan otomatis tersimpan untuk pemeriksaan pengawas."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -1078,7 +1111,7 @@ fun ViolationLogsTab(
                             onClick = onClearLogs,
                             modifier = Modifier.testTag("clear_logs_button")
                         ) {
-                            Text("Bersihkan", color = RoseDanger, fontWeight = FontWeight.Bold)
+                            Text("Bersihkan", color = ext.dangerContent, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -1094,10 +1127,11 @@ fun ViolationLogsTab(
 
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = NavyCard),
+                    colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 1.5.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, CrimsonAlert.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .border(1.dp, ext.dangerContent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -1108,7 +1142,8 @@ fun ViolationLogsTab(
                             Text(
                                 text = log.violationType,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = AmberWarning
+                                color = ext.warningContent,
+                                modifier = Modifier.weight(1f)
                             )
                             Text(
                                 text = dateStr,
@@ -1121,13 +1156,13 @@ fun ViolationLogsTab(
                         Text(
                             text = log.description,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Ujian: ${log.examTitle}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = RoseDanger
+                            color = ext.dangerContent
                         )
                     }
                 }
@@ -1143,9 +1178,11 @@ fun SupervisorSettingsTab(
     onResetDefaultPin: () -> Unit,
     onShowEditSchoolDialog: () -> Unit,
     onUpdateSecuritySettings: (Boolean, Boolean, Boolean) -> Unit,
+    onUpdateThemeMode: (ThemeMode) -> Unit,
     onLockSupervisorMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
     var showPinVisible by remember { mutableStateOf(false) }
     var guideExpanded by remember { mutableStateOf(false) }
 
@@ -1154,20 +1191,116 @@ fun SupervisorSettingsTab(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = modifier.fillMaxSize()
     ) {
+        // Appearance / Theme Mode Selector Card
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = ext.accentPrimary.copy(alpha = 0.14f),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Palette,
+                                    contentDescription = null,
+                                    tint = ext.accentPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "Tampilan Tema Aplikasi",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Pilih Mode Terang, Mode Gelap, atau ikuti sistem HP.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ThemeMode.entries.forEach { mode ->
+                            val selected = uiState.themeMode == mode
+                            val icon = when (mode) {
+                                ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                                ThemeMode.LIGHT -> Icons.Default.LightMode
+                                ThemeMode.DARK -> Icons.Default.DarkMode
+                            }
+                            Surface(
+                                onClick = { onUpdateThemeMode(mode) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.cardElevated,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) ext.accentPrimary else ext.cardBorder,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                    .testTag("theme_mode_${mode.key}")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = mode.label,
+                                        tint = if (selected) ext.accentPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = mode.label,
+                                        color = if (selected) ext.accentPrimary else MaterialTheme.colorScheme.onSurface,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // School Identity & PIN Card
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, NavyOutline, RoundedCornerShape(20.dp))
+                    .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
                         text = "Identitas Sekolah & Akses Pengawas",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -1184,11 +1317,11 @@ fun SupervisorSettingsTab(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = CyanPrimary.copy(alpha = 0.14f),
+                                color = ext.accentPrimary.copy(alpha = 0.14f),
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.School, contentDescription = null, tint = CyanPrimary)
+                                    Icon(Icons.Default.School, contentDescription = null, tint = ext.accentPrimary)
                                 }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -1201,7 +1334,7 @@ fun SupervisorSettingsTab(
                                 Text(
                                     text = uiState.schoolName,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -1210,12 +1343,12 @@ fun SupervisorSettingsTab(
                             onClick = onShowEditSchoolDialog,
                             modifier = Modifier.testTag("edit_school_name_button")
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit Nama Sekolah", tint = CyanPrimary)
+                            Icon(Icons.Default.Edit, contentDescription = "Edit Nama Sekolah", tint = ext.accentPrimary)
                         }
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider(color = NavyOutline)
+                    HorizontalDivider(color = ext.cardBorder)
                     Spacer(modifier = Modifier.height(14.dp))
 
                     // PIN Row
@@ -1230,11 +1363,11 @@ fun SupervisorSettingsTab(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = IndigoAccent.copy(alpha = 0.16f),
+                                color = ext.accentSecondary.copy(alpha = 0.16f),
                                 modifier = Modifier.size(42.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Key, contentDescription = null, tint = IndigoAccent)
+                                    Icon(Icons.Default.Key, contentDescription = null, tint = ext.accentSecondary)
                                 }
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -1250,7 +1383,7 @@ fun SupervisorSettingsTab(
                                         fontFamily = JetBrainsMonoFamily,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = CyanPrimary
+                                        color = ext.codeText
                                     )
                                     IconButton(
                                         onClick = { showPinVisible = !showPinVisible },
@@ -1269,7 +1402,10 @@ fun SupervisorSettingsTab(
 
                         Button(
                             onClick = onShowChangePinDialog,
-                            colors = ButtonDefaults.buttonColors(containerColor = CyanDeep),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = CyanDeep,
+                                contentColor = Color.White
+                            ),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.testTag("change_pin_button")
                         ) {
@@ -1283,9 +1419,9 @@ fun SupervisorSettingsTab(
                             onClick = onResetDefaultPin,
                             modifier = Modifier.align(Alignment.End)
                         ) {
-                            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = CyanPrimary, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.RestartAlt, contentDescription = null, tint = ext.accentPrimary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Reset ke PIN Default (20103599)", color = CyanPrimary, fontSize = 12.sp)
+                            Text("Reset ke PIN Default (20103599)", color = ext.accentPrimary, fontSize = 12.sp)
                         }
                     }
                 }
@@ -1296,16 +1432,17 @@ fun SupervisorSettingsTab(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, NavyOutline, RoundedCornerShape(20.dp))
+                    .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(
                         text = "Kontrol Keamanan Ujian",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -1319,7 +1456,7 @@ fun SupervisorSettingsTab(
                         testTag = "switch_auto_lock"
                     )
 
-                    HorizontalDivider(color = NavyOutline, modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(color = ext.cardBorder, modifier = Modifier.padding(vertical = 8.dp))
 
                     SecuritySwitchRow(
                         title = "Anti Screenshot & Rekam Layar",
@@ -1331,7 +1468,7 @@ fun SupervisorSettingsTab(
                         testTag = "switch_prevent_screenshots"
                     )
 
-                    HorizontalDivider(color = NavyOutline, modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(color = ext.cardBorder, modifier = Modifier.padding(vertical = 8.dp))
 
                     SecuritySwitchRow(
                         title = "Sembunyikan Bar Notifikasi",
@@ -1350,10 +1487,11 @@ fun SupervisorSettingsTab(
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = NavyCard),
+                colors = CardDefaults.cardColors(containerColor = ext.cardContainer),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (ext.isDark) 0.dp else 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, NavyOutline, RoundedCornerShape(20.dp))
+                    .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
                     .clickable { guideExpanded = !guideExpanded }
                     .testTag("guide_accordion_card")
             ) {
@@ -1366,13 +1504,13 @@ fun SupervisorSettingsTab(
                         Text(
                             text = "Panduan Ujian ${uiState.schoolName}",
                             style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
                             imageVector = if (guideExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             contentDescription = "Lihat Panduan",
-                            tint = CyanPrimary
+                            tint = ext.accentPrimary
                         )
                     }
 
@@ -1406,13 +1544,13 @@ fun SupervisorSettingsTab(
                 Icon(
                     imageVector = Icons.Default.Lock,
                     contentDescription = null,
-                    tint = AmberWarning,
+                    tint = ext.warningContent,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Kunci Kembali Mode Pengawas",
-                    color = AmberWarning,
+                    color = ext.warningContent,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -1428,12 +1566,13 @@ private fun InteractiveSecurityChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
     val bgColor by animateColorAsState(
-        targetValue = if (active) EmeraldDeep.copy(alpha = 0.65f) else CrimsonDeep.copy(alpha = 0.45f),
+        targetValue = if (active) ext.successContainer else ext.dangerContainer,
         label = "chip_bg"
     )
     val tintColor by animateColorAsState(
-        targetValue = if (active) EmeraldSecure else RoseDanger,
+        targetValue = if (active) ext.successContent else ext.dangerContent,
         label = "chip_tint"
     )
 
@@ -1443,7 +1582,7 @@ private fun InteractiveSecurityChip(
         color = bgColor,
         modifier = modifier
             .height(48.dp)
-            .border(1.dp, tintColor.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .border(1.dp, tintColor.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1459,7 +1598,7 @@ private fun InteractiveSecurityChip(
             Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = label,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -1477,6 +1616,7 @@ private fun SecuritySwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     testTag: String
 ) {
+    val ext = LocalExamColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1490,7 +1630,7 @@ private fun SecuritySwitchRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
@@ -1506,7 +1646,7 @@ private fun SecuritySwitchRow(
                 checkedThumbColor = Color.White,
                 checkedTrackColor = CyanDeep,
                 uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                uncheckedTrackColor = NavyBg
+                uncheckedTrackColor = ext.subtleChipBg
             ),
             modifier = Modifier.testTag(testTag)
         )
@@ -1515,17 +1655,18 @@ private fun SecuritySwitchRow(
 
 @Composable
 private fun GuideBulletItem(text: String) {
+    val ext = LocalExamColors.current
     Row(modifier = Modifier.padding(vertical = 4.dp)) {
         Text(
             text = "•",
-            color = CyanPrimary,
+            color = ext.accentPrimary,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(end = 8.dp)
         )
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFFCBD5E1)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

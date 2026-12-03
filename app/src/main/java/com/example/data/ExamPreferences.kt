@@ -2,9 +2,11 @@ package com.example.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.ui.theme.ThemeMode
 
 class ExamPreferences(context: Context) {
-    private val prefs: SharedPreferences = context.getSharedPreferences("exam_browser_prefs", Context.MODE_PRIVATE)
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("exam_browser_prefs", Context.MODE_PRIVATE)
 
     init {
         if (!prefs.getBoolean("migrated_default_pin_20103599", false)) {
@@ -34,6 +36,10 @@ class ExamPreferences(context: Context) {
     var schoolName: String
         get() = prefs.getString("school_name", "SMP Negeri 50 Jakarta") ?: "SMP Negeri 50 Jakarta"
         set(value) = prefs.edit().putString("school_name", value).apply()
+
+    var themeMode: ThemeMode
+        get() = ThemeMode.fromKey(prefs.getString("theme_mode", ThemeMode.DARK.key))
+        set(value) = prefs.edit().putString("theme_mode", value.key).apply()
 
     var hasCleanedLegacyDemoLink: Boolean
         get() = prefs.getBoolean("has_cleaned_legacy_demo_link", false)

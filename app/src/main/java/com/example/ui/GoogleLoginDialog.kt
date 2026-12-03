@@ -51,11 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.example.ui.theme.CyanPrimary
-import com.example.ui.theme.EmeraldDeep
-import com.example.ui.theme.EmeraldSecure
-import com.example.ui.theme.NavyBg
-import com.example.ui.theme.NavyCard
+import com.example.ui.theme.LocalExamColors
 
 fun hasGoogleAuthSession(): Boolean {
     return try {
@@ -86,6 +82,7 @@ fun GoogleLoginScreen(
     onLoginCompleted: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
     var webView: WebView? by remember { mutableStateOf(null) }
     var isLoading by remember { mutableStateOf(true) }
     var progress by remember { mutableIntStateOf(0) }
@@ -102,11 +99,11 @@ fun GoogleLoginScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(NavyBg)
+            .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
     ) {
         Surface(
-            color = NavyCard,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 6.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -126,7 +123,7 @@ fun GoogleLoginScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Kembali",
-                                tint = Color.White
+                                tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         Spacer(modifier = Modifier.width(6.dp))
@@ -134,13 +131,13 @@ fun GoogleLoginScreen(
                             Text(
                                 text = "Login Email Siswa",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "$schoolName • Google / Belajar.id",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = CyanPrimary
+                                color = ext.accentPrimary
                             )
                         }
                     }
@@ -148,18 +145,23 @@ fun GoogleLoginScreen(
                     if (isSignedIn) {
                         Button(
                             onClick = onLoginCompleted,
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldDeep),
+                            colors = ButtonDefaults.buttonColors(containerColor = ext.successContainer),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.testTag("google_login_done_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = EmeraldSecure,
+                                tint = ext.successContent,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Selesai", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(
+                                text = "Selesai",
+                                color = ext.successContent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 }
@@ -169,20 +171,20 @@ fun GoogleLoginScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(NavyBg)
+                            .background(MaterialTheme.colorScheme.background)
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Person,
                             contentDescription = null,
-                            tint = CyanPrimary,
+                            tint = ext.accentPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Masuk 1x di sini sebelum ujian agar Google Form langsung terbuka tanpa login ulang.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFCBD5E1)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -190,8 +192,8 @@ fun GoogleLoginScreen(
                 if (isLoading) {
                     LinearProgressIndicator(
                         progress = { progress / 100f },
-                        color = CyanPrimary,
-                        trackColor = NavyBg,
+                        color = ext.accentPrimary,
+                        trackColor = MaterialTheme.colorScheme.background,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(3.dp)

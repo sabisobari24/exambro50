@@ -28,7 +28,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.outlined.AdminPanelSettings
@@ -83,12 +85,9 @@ import com.example.data.ExamLink
 import com.example.data.ViolationLog
 import com.example.ui.theme.CrimsonAlert
 import com.example.ui.theme.CyanDeep
-import com.example.ui.theme.CyanPrimary
-import com.example.ui.theme.EmeraldSecure
-import com.example.ui.theme.NavyBg
-import com.example.ui.theme.NavyCard
-import com.example.ui.theme.NavyOutline
-import com.example.ui.theme.NavySurface
+import com.example.ui.theme.LocalExamColors
+import com.example.ui.theme.ThemeMode
+import com.example.util.NetworkStatus
 
 private data class HomeNavItem(
     val label: String,
@@ -103,6 +102,10 @@ fun HomeScreen(
     uiState: ExamUiState,
     examLinks: List<ExamLink>,
     violationLogs: List<ViolationLog>,
+    networkStatus: NetworkStatus,
+    onRefreshNetwork: () -> Unit,
+    onUpdateThemeMode: (ThemeMode) -> Unit,
+    onToggleThemeQuick: () -> Unit,
     onDraftChange: (String, String) -> Unit,
     onStartExam: (String, String) -> Unit,
     onAddExamLink: (String, String, String) -> Unit,
@@ -120,6 +123,7 @@ fun HomeScreen(
     onLockSupervisorMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddLinkDialog by remember { mutableStateOf(false) }
     var showChangePinDialog by remember { mutableStateOf(false) }
@@ -161,7 +165,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .border(1.dp, CyanPrimary.copy(alpha = 0.6f), CircleShape)
+                                    .border(1.dp, ext.accentPrimary.copy(alpha = 0.6f), CircleShape)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
@@ -169,14 +173,14 @@ fun HomeScreen(
                                     text = uiState.schoolName,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Exam Browser • CBT & Google Form",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = CyanPrimary,
+                                    color = ext.accentPrimary,
                                     fontSize = 11.sp
                                 )
                             }
@@ -184,13 +188,23 @@ fun HomeScreen(
                     },
                     actions = {
                         IconButton(
+                            onClick = onToggleThemeQuick,
+                            modifier = Modifier.testTag("topbar_theme_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (ext.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = if (ext.isDark) "Aktifkan Mode Terang" else "Aktifkan Mode Gelap",
+                                tint = ext.warningContent
+                            )
+                        }
+                        IconButton(
                             onClick = onOpenScanner,
                             modifier = Modifier.testTag("topbar_scan_qr_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.QrCodeScanner,
                                 contentDescription = "Scan Barcode Soal",
-                                tint = CyanPrimary
+                                tint = ext.accentPrimary
                             )
                         }
                         IconButton(
@@ -200,21 +214,21 @@ fun HomeScreen(
                             Icon(
                                 imageVector = Icons.Default.AdminPanelSettings,
                                 contentDescription = "Mode Pengawas",
-                                tint = if (uiState.isSupervisorUnlocked) EmeraldSecure else Color.White
+                                tint = if (uiState.isSupervisorUnlocked) ext.successContent else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = NavySurface.copy(alpha = 0.95f)
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
                     )
                 )
             },
             bottomBar = {
                 if (!isWideScreen) {
                     NavigationBar(
-                        containerColor = NavySurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         windowInsets = WindowInsets.navigationBars,
-                        tonalElevation = 8.dp
+                        tonalElevation = 6.dp
                     ) {
                         navItems.forEachIndexed { index, item ->
                             val selected = selectedTab == index
@@ -244,9 +258,9 @@ fun HomeScreen(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CyanPrimary,
-                                    selectedTextColor = CyanPrimary,
-                                    indicatorColor = CyanDeep.copy(alpha = 0.3f),
+                                    selectedIconColor = ext.accentPrimary,
+                                    selectedTextColor = ext.accentPrimary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
@@ -256,7 +270,7 @@ fun HomeScreen(
                     }
                 }
             },
-            containerColor = NavyBg
+            containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
             Row(
                 modifier = Modifier
@@ -264,13 +278,16 @@ fun HomeScreen(
                     .padding(innerPadding)
                     .background(
                         Brush.verticalGradient(
-                            listOf(NavySurface.copy(alpha = 0.45f), NavyBg)
+                            listOf(
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                                MaterialTheme.colorScheme.background
+                            )
                         )
                     )
             ) {
                 if (isWideScreen) {
                     NavigationRail(
-                        containerColor = NavySurface,
+                        containerColor = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxHeight()
                     ) {
                         Spacer(modifier = Modifier.height(12.dp))
@@ -296,9 +313,9 @@ fun HomeScreen(
                                 },
                                 label = { Text(item.label, fontSize = 11.sp) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = CyanPrimary,
-                                    selectedTextColor = CyanPrimary,
-                                    indicatorColor = CyanDeep.copy(alpha = 0.3f),
+                                    selectedIconColor = ext.accentPrimary,
+                                    selectedTextColor = ext.accentPrimary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
@@ -327,6 +344,8 @@ fun HomeScreen(
                                 uiState = uiState,
                                 savedLinksCount = examLinks.size,
                                 isGoogleSignedIn = isGoogleSignedIn,
+                                networkStatus = networkStatus,
+                                onRefreshNetwork = onRefreshNetwork,
                                 onDraftChange = onDraftChange,
                                 onStartExam = onStartExam,
                                 onAddExamLink = onAddExamLink,
@@ -365,6 +384,7 @@ fun HomeScreen(
                                     onResetDefaultPin = onResetDefaultPin,
                                     onShowEditSchoolDialog = { showEditSchoolDialog = true },
                                     onUpdateSecuritySettings = onUpdateSecuritySettings,
+                                    onUpdateThemeMode = onUpdateThemeMode,
                                     onLockSupervisorMode = {
                                         onLockSupervisorMode()
                                         selectedTab = 0
@@ -379,7 +399,10 @@ fun HomeScreen(
                                 ) {
                                     Button(
                                         onClick = openSupervisorTab,
-                                        colors = ButtonDefaults.buttonColors(containerColor = CyanDeep)
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = CyanDeep,
+                                            contentColor = Color.White
+                                        )
                                     ) {
                                         Text("Verifikasi PIN Pengawas")
                                     }
@@ -399,8 +422,14 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = { showAddLinkDialog = false },
-            title = { Text("Tambah Link Ujian Baru", color = Color.White, fontWeight = FontWeight.Bold) },
-            containerColor = NavyCard,
+            title = {
+                Text(
+                    "Tambah Link Ujian Baru",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            containerColor = ext.cardContainer,
             shape = RoundedCornerShape(22.dp),
             text = {
                 Column {
@@ -411,10 +440,10 @@ fun HomeScreen(
                         placeholder = { Text("mis. Ujian IPA Terpadu") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = CyanPrimary,
-                            unfocusedBorderColor = NavyOutline
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = ext.accentPrimary,
+                            unfocusedBorderColor = ext.cardBorder
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -426,10 +455,10 @@ fun HomeScreen(
                         placeholder = { Text("https://forms.gle/...") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = CyanPrimary,
-                            unfocusedBorderColor = NavyOutline
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = ext.accentPrimary,
+                            unfocusedBorderColor = ext.cardBorder
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -444,7 +473,10 @@ fun HomeScreen(
                         }
                     },
                     enabled = newUrl.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = CyanDeep)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CyanDeep,
+                        contentColor = Color.White
+                    )
                 ) {
                     Text("Simpan")
                 }
@@ -463,8 +495,14 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = { showChangePinDialog = false },
-            title = { Text("Ubah PIN Pengawas", color = Color.White, fontWeight = FontWeight.Bold) },
-            containerColor = NavyCard,
+            title = {
+                Text(
+                    "Ubah PIN Pengawas",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            containerColor = ext.cardContainer,
             shape = RoundedCornerShape(22.dp),
             text = {
                 Column {
@@ -481,10 +519,10 @@ fun HomeScreen(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = CyanPrimary,
-                            unfocusedBorderColor = NavyOutline
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = ext.accentPrimary,
+                            unfocusedBorderColor = ext.cardBorder
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -499,7 +537,10 @@ fun HomeScreen(
                         }
                     },
                     enabled = newPin.length >= 4,
-                    colors = ButtonDefaults.buttonColors(containerColor = CyanDeep)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CyanDeep,
+                        contentColor = Color.White
+                    )
                 ) {
                     Text("Simpan PIN")
                 }
@@ -518,8 +559,14 @@ fun HomeScreen(
 
         AlertDialog(
             onDismissRequest = { showEditSchoolDialog = false },
-            title = { Text("Ubah Nama Sekolah / Instansi", color = Color.White, fontWeight = FontWeight.Bold) },
-            containerColor = NavyCard,
+            title = {
+                Text(
+                    "Ubah Nama Sekolah / Instansi",
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            containerColor = ext.cardContainer,
             shape = RoundedCornerShape(22.dp),
             text = {
                 OutlinedTextField(
@@ -528,10 +575,10 @@ fun HomeScreen(
                     label = { Text("Nama Sekolah") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = CyanPrimary,
-                        unfocusedBorderColor = NavyOutline
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedBorderColor = ext.accentPrimary,
+                        unfocusedBorderColor = ext.cardBorder
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -545,7 +592,10 @@ fun HomeScreen(
                         }
                     },
                     enabled = newSchoolName.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = CyanDeep)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CyanDeep,
+                        contentColor = Color.White
+                    )
                 ) {
                     Text("Simpan")
                 }

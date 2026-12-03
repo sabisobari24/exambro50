@@ -3,6 +3,7 @@ package com.example.ui
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Message
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -26,10 +27,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,12 +39,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,7 +49,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,26 +59,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.ui.theme.CrimsonAlert
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.LocalExamColors
+import com.example.util.NetworkStatus
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import com.example.ui.theme.JetBrainsMonoFamily
-import com.example.ui.theme.CyanPrimary
-import com.example.ui.theme.NavyBg
-import com.example.ui.theme.NavyCard
-import com.example.ui.theme.EmeraldDeep
-import com.example.ui.theme.EmeraldSecure
-import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
@@ -90,10 +82,12 @@ fun ExamBrowserScreen(
     title: String,
     schoolName: String,
     violationCount: Int,
+    networkStatus: NetworkStatus,
     onRequestExit: () -> Unit,
     onViolationDetected: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ext = LocalExamColors.current
     var webView: WebView? by remember { mutableStateOf(null) }
     var isLoading by remember { mutableStateOf(true) }
     var loadingProgress by remember { mutableIntStateOf(0) }
@@ -128,31 +122,31 @@ fun ExamBrowserScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(NavyBg)
+            .background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding()
     ) {
         // Secure Exam Top Header Bar
         Surface(
-            color = NavyCard,
+            color = ext.cardContainer,
             shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val isCompactWidth = maxWidth < 380.dp
+                val isCompactWidth = maxWidth < 400.dp
 
                 Column(modifier = Modifier.statusBarsPadding()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // Left: Lock status badge + school name (flexibly shrinks with ellipsis)
+                        // Left: Lock status badge + school name
                         Box(modifier = Modifier.weight(1f)) {
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
-                                color = EmeraldDeep
+                                color = ext.successContainer
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -161,13 +155,13 @@ fun ExamBrowserScreen(
                                     Icon(
                                         imageVector = Icons.Default.Lock,
                                         contentDescription = "Layar Terkunci",
-                                        tint = EmeraldSecure,
+                                        tint = ext.successContent,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = schoolName,
-                                        color = Color(0xFFECFDF5),
+                                        color = ext.successContent,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -178,28 +172,34 @@ fun ExamBrowserScreen(
                             }
                         }
 
-                        // Center-Right: Compact Live Clock
+                        // Network & Signal Indicator Pill
+                        CompactSignalPill(
+                            status = networkStatus,
+                            compact = isCompactWidth
+                        )
+
+                        // Live Clock Pill
                         Surface(
                             shape = CircleShape,
-                            color = Color(0xFF334155)
+                            color = ext.subtleChipBg
                         ) {
                             Text(
                                 text = if (isCompactWidth && currentTime.length >= 5) currentTime.substring(0, 5) else currentTime,
                                 fontFamily = JetBrainsMonoFamily,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                             )
                         }
 
-                        // Right: Exit Button requiring PIN
+                        // Exit Button requiring PIN
                         Surface(
                             onClick = onRequestExit,
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFDC2626)
+                            color = CrimsonAlert
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -209,7 +209,7 @@ fun ExamBrowserScreen(
                                     imageVector = Icons.Default.Lock,
                                     contentDescription = "Keluar Ujian",
                                     tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
@@ -224,7 +224,7 @@ fun ExamBrowserScreen(
                         }
                     }
 
-                    // Dedicated Responsive Violation Banner (never squeezes Row 1 or Row 2 icons)
+                    // Dedicated Responsive Violation Banner
                     AnimatedVisibility(
                         visible = violationCount > 0,
                         enter = expandVertically() + fadeIn(),
@@ -261,7 +261,7 @@ fun ExamBrowserScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF0F172A))
+                            .background(MaterialTheme.colorScheme.background)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -273,7 +273,7 @@ fun ExamBrowserScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Kembali",
-                                tint = if (canGoBack) Color.White else Color.Gray,
+                                tint = if (canGoBack) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -286,7 +286,7 @@ fun ExamBrowserScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = "Maju",
-                                tint = if (canGoForward) Color.White else Color.Gray,
+                                tint = if (canGoForward) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -298,14 +298,14 @@ fun ExamBrowserScreen(
                             Icon(
                                 imageVector = Icons.Default.Refresh,
                                 contentDescription = "Muat Ulang",
-                                tint = Color.White,
+                                tint = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
 
                         Text(
                             text = currentTitle,
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             maxLines = 1,
                             softWrap = false,
@@ -327,7 +327,7 @@ fun ExamBrowserScreen(
                             Icon(
                                 imageVector = Icons.Default.ZoomIn,
                                 contentDescription = "Perbesar Font",
-                                tint = Color.LightGray,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -344,7 +344,7 @@ fun ExamBrowserScreen(
                             Icon(
                                 imageVector = Icons.Default.ZoomOut,
                                 contentDescription = "Perkecil Font",
-                                tint = Color.LightGray,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -357,8 +357,8 @@ fun ExamBrowserScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(3.dp),
-                            color = Color(0xFF38BDF8),
-                            trackColor = Color(0xFF1E293B)
+                            color = ext.accentPrimary,
+                            trackColor = ext.cardContainer
                         )
                     }
                 }
@@ -389,7 +389,7 @@ fun ExamBrowserScreen(
                             domStorageEnabled = true
                             databaseEnabled = true
                             javaScriptCanOpenWindowsAutomatically = true
-                            setSupportMultipleWindows(false)
+                            setSupportMultipleWindows(true)
                             useWideViewPort = true
                             loadWithOverviewMode = true
                             builtInZoomControls = true
@@ -401,8 +401,6 @@ fun ExamBrowserScreen(
                                 safeBrowsingEnabled = true
                             }
                             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                            // Preserve real device WebView Chrome UA while removing the '; wv' token
-                            // so Google Sign-In works directly without extra untrusted-browser checks
                             userAgentString = userAgentString.replace("; wv", "")
                         }
 
@@ -427,9 +425,19 @@ fun ExamBrowserScreen(
                                 view: WebView?,
                                 request: WebResourceRequest?
                             ): Boolean {
-                                val scheme = request?.url?.scheme?.lowercase()
-                                // Allow only safe web links inside the locked exam browser
-                                return scheme != "http" && scheme != "https"
+                                val reqUri = request?.url ?: return false
+                                val scheme = reqUri.scheme?.lowercase()
+                                if (scheme == "http" || scheme == "https") {
+                                    return false
+                                }
+                                // Extract fallback URL from Android intent:// links so exam stays inside WebView
+                                if (scheme == "intent") {
+                                    val fallback = reqUri.getQueryParameter("browser_fallback_url")
+                                    if (!fallback.isNullOrBlank()) {
+                                        view?.loadUrl(fallback)
+                                    }
+                                }
+                                return true
                             }
                         }
 
@@ -444,6 +452,34 @@ fun ExamBrowserScreen(
                                 if (!titleStr.isNullOrEmpty()) {
                                     currentTitle = titleStr
                                 }
+                            }
+
+                            override fun onCreateWindow(
+                                view: WebView?,
+                                isDialog: Boolean,
+                                isUserGesture: Boolean,
+                                resultMsg: Message?
+                            ): Boolean {
+                                // Keep target=_blank links inside the same WebView instead of leaving the app
+                                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                                val tempWebView = WebView(context)
+                                tempWebView.webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(
+                                        popupView: WebView?,
+                                        request: WebResourceRequest?
+                                    ): Boolean {
+                                        val nextUrl = request?.url?.toString()
+                                        if (!nextUrl.isNullOrBlank() &&
+                                            (nextUrl.startsWith("http://") || nextUrl.startsWith("https://"))
+                                        ) {
+                                            view?.loadUrl(nextUrl)
+                                        }
+                                        return true
+                                    }
+                                }
+                                transport.webView = tempWebView
+                                resultMsg.sendToTarget()
+                                return true
                             }
                         }
 

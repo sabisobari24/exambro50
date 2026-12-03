@@ -34,7 +34,7 @@ fun ViolationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         containerColor = Color(0xFF7F1D1D),
         icon = {
             Surface(
@@ -76,7 +76,7 @@ fun ViolationDialog(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = Color(0xFF991B1B),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -107,7 +107,7 @@ fun ViolationDialog(
                     containerColor = Color(0xFFEF4444),
                     contentColor = Color.White
                 ),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
