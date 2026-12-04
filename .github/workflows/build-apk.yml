@@ -44,16 +44,15 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'smpn50exambro' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'smpn50exambro' }}
         run: |
-          GRADLE_FLAGS="--no-daemon --no-configuration-cache -Dkotlin.compiler.execution.strategy=daemon -Djava.awt.headless=true"
           if [ -f "./gradlew" ]; then
             chmod +x gradlew
-            ./gradlew assembleRelease $GRADLE_FLAGS
+            ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8 -Djava.awt.headless=true"
           else
-            gradle assembleRelease $GRADLE_FLAGS
+            gradle assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8 -Djava.awt.headless=true"
           fi
 
       - name: Upload Release APK
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v6
         with:
           name: exambro-smpn50-release
           path: app/build/outputs/apk/release/*.apk
