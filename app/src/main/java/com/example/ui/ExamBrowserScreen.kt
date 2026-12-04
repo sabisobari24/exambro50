@@ -32,16 +32,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -132,7 +137,9 @@ fun ExamBrowserScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val isCompactWidth = maxWidth < 400.dp
+                val fontScale = LocalDensity.current.fontScale
+                val isCompactWidth = maxWidth < 430.dp || fontScale > 1.2f
+                val isUltraCompact = maxWidth < 340.dp
 
                 Column(modifier = Modifier.statusBarsPadding()) {
                     Row(
@@ -145,12 +152,13 @@ fun ExamBrowserScreen(
                         // Left: Lock status badge + school name
                         Box(modifier = Modifier.weight(1f)) {
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = ext.successContainer
+                                shape = CircleShape,
+                                color = ext.successContainer,
+                                modifier = Modifier.height(36.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Lock,
@@ -158,68 +166,97 @@ fun ExamBrowserScreen(
                                         tint = ext.successContent,
                                         modifier = Modifier.size(14.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = schoolName,
-                                        color = ext.successContent,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    if (!isUltraCompact) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = schoolName,
+                                            color = ext.successContent,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Network & Signal Indicator Pill
+                        // Network & Signal Indicator Pill (auto icon-only on compact widths)
                         CompactSignalPill(
                             status = networkStatus,
                             compact = isCompactWidth
                         )
 
-                        // Live Clock Pill
+                        // Live Clock Pill (compact HH:mm on small screens, clock icon + HH:mm:ss on wide)
                         Surface(
                             shape = CircleShape,
-                            color = ext.subtleChipBg
-                        ) {
-                            Text(
-                                text = if (isCompactWidth && currentTime.length >= 5) currentTime.substring(0, 5) else currentTime,
-                                fontFamily = JetBrainsMonoFamily,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                            )
-                        }
-
-                        // Exit Button requiring PIN
-                        Surface(
-                            onClick = onRequestExit,
-                            shape = RoundedCornerShape(10.dp),
-                            color = CrimsonAlert
+                            color = ext.subtleChipBg,
+                            modifier = Modifier.height(36.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = if (isCompactWidth) 10.dp else 11.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = "Keluar Ujian",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                if (!isCompactWidth) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = "Waktu",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                }
                                 Text(
-                                    text = "KELUAR",
-                                    color = Color.White,
+                                    text = if (isCompactWidth && currentTime.length >= 5) {
+                                        currentTime.substring(0, 5)
+                                    } else {
+                                        currentTime.ifEmpty { "--:--" }
+                                    },
+                                    fontFamily = JetBrainsMonoFamily,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     softWrap = false
                                 )
+                            }
+                        }
+
+                        // Exit Button requiring PIN (auto icon-only on compact widths)
+                        Surface(
+                            onClick = onRequestExit,
+                            shape = if (isCompactWidth) CircleShape else RoundedCornerShape(18.dp),
+                            color = CrimsonAlert,
+                            modifier = Modifier
+                                .height(36.dp)
+                                .widthIn(min = 40.dp)
+                                .testTag("exam_exit_button")
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(
+                                    horizontal = if (isCompactWidth) 10.dp else 12.dp
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                    contentDescription = "Keluar Ujian",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                if (!isCompactWidth) {
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "KELUAR",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }

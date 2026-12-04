@@ -217,23 +217,35 @@ fun CompactSignalPill(
     Surface(
         shape = CircleShape,
         color = pillBg,
-        modifier = modifier.testTag("compact_signal_pill")
+        modifier = modifier
+            .height(36.dp)
+            .testTag("compact_signal_pill")
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = if (compact) 10.dp else 10.dp)
         ) {
-            SignalBarsMeter(
-                signalBars = status.signalBars,
-                activeColor = toneColor,
-                inactiveColor = ext.cardBorder
-            )
+            if (!status.isConnected) {
+                Icon(
+                    imageVector = Icons.Default.SignalWifiOff,
+                    contentDescription = "Tidak Ada Koneksi",
+                    tint = toneColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            } else {
+                SignalBarsMeter(
+                    signalBars = status.signalBars,
+                    activeColor = toneColor,
+                    inactiveColor = ext.cardBorder
+                )
+            }
             if (!compact) {
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = if (status.isConnected) status.typeLabel else "Offline",
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false
